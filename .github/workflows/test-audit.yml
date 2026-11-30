@@ -24,7 +24,7 @@ on:
 permissions:
   contents: read
 env:
-  RUBY_VERSION: '3.3.10'
+  RUBY_VERSION: '3.3' # latest 3.3.x; exact 3.3.10 is no longer built for ubuntu-latest (26.04) runners
 jobs:
   inventory:
     runs-on: ubuntu-latest
