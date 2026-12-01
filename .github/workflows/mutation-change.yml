@@ -27,10 +27,9 @@ permissions:
 
 # The same environment as the RSpec job in ci_steps.yml: the gem needs no
 # database or Redis, and its own bundle comes from rubygems.org only. The
-# runner is ubuntu-22.04 because setup-ruby has no Ruby 3.3.10 for
-# ubuntu-latest (26.04).
+# runner is ubuntu-22.04, as in the other gems' mutation checks.
 env:
-  RUBY_VERSION: 3.3.10
+  RUBY_VERSION: 3.3.13
   DOCKER: true
   RAILS_ENV: test
   BUNDLE_GEMFILE: Gemfile.mutation
