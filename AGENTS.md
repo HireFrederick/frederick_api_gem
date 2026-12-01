@@ -6,11 +6,10 @@ The GitHub Actions workflow `mutation-change.yml` runs Evilution (our private
 fork, `BookerSoftwareInc/ms-evilution`, pinned in `Gemfile.mutation`) against
 the specs on every PR that changes Ruby under `lib/`, mutating only the
 methods the PR touched. A surviving mutant is a change to the code no test
-noticed; the job summary lists them. The check is REPORT-ONLY for now: it
-lists survivors without failing the PR. Once this repo's existing gaps are
-backfilled, a surviving mutant will fail the PR. Either way, fix a survivor
-with a test. A mutant no honest test can catch (equivalent, log text, a tool
-limit) goes in `.evilution-suppressions.yml` with a reason; never suppress a
+noticed; the job summary lists them. The check fails the PR while any mutant
+survives (suppressed mutants do not count); the existing gaps were backfilled
+first (#36). Fix a survivor with a test. A mutant no honest test can catch
+(equivalent, log text, a tool limit) goes in `.evilution-suppressions.yml` with a reason; never suppress a
 missing test. Installing Evilution needs read access to
 `BookerSoftwareInc/ms-evilution` (in CI, the `BUNDLE_GITHUB__COM` secret). To
 run it locally, use `BUNDLE_GEMFILE=Gemfile.mutation` (the gem has no

@@ -5,9 +5,8 @@
 # a missing or too loose assertion. Fix it with a test; a mutant no honest test
 # can catch goes in .evilution-suppressions.yml with a reason (the job summary
 # has the entry).
-# REPORT-ONLY for now: the job lists survivors but does not fail. Once this
-# repo's existing gaps are backfilled, add the "Fail when a mutant survived"
-# step (as in campaignzee) so a surviving mutant fails the PR.
+# The job fails when a mutant survives (suppressed mutants do not count).
+# Not a required check: a red run is visible on the PR, not a merge block.
 name: "Mutation testing (changed code)"
 on:
   pull_request:
@@ -101,3 +100,6 @@ jobs:
           path: tmp/evilution.json
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Fail when a mutant survived
+        run: ruby script/mutation_summary.rb tmp/evilution.json --check
