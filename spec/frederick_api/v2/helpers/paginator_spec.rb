@@ -282,7 +282,8 @@ describe FrederickAPI::V2::Helpers::Paginator do
     end
 
     it 'skips filters that lack the operator, interaction type or source type' do
-      link = filters_link([{ 'value' => 'x' }, campaign_filter])
+      partial = [{ 'value' => 'x' }, campaign_filter.except('interaction_type'), campaign_filter.except('source_type')]
+      link = filters_link(partial, [campaign_filter])
 
       expect(build_paginator(links: { 'first' => link }).is_campaign_source?).to be true
     end
@@ -324,11 +325,10 @@ describe FrederickAPI::V2::Helpers::Paginator do
 
     context 'when nothing was sent today' do
       let(:sent_today) { nil }
+      let(:batch_size) { 1 }
 
       it 'counts the whole limit' do
-        allow(FrederickAPI.config).to receive(:emails_per_day_limit).and_return(1999)
-
-        expect(paginator.eligible_page_count).to eq 9
+        expect(paginator.eligible_page_count).to eq 2000
       end
     end
 
