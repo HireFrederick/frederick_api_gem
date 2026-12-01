@@ -27,11 +27,11 @@ permissions:
   contents: read
 
 # The same environment as the RSpec job in ci_steps.yml: the gem needs no
-# database or Redis, and its own bundle comes from rubygems.org only. Ruby is
-# 3.3.14, not ci_steps.yml's 3.3.10: ubuntu-latest (26.04) only has the latest
-# 3.3 patch release, and the gemspec allows any 3.3.10 or later.
+# database or Redis, and its own bundle comes from rubygems.org only. The
+# runner is ubuntu-22.04 because setup-ruby has no Ruby 3.3.10 for
+# ubuntu-latest (26.04).
 env:
-  RUBY_VERSION: 3.3.14
+  RUBY_VERSION: 3.3.10
   DOCKER: true
   RAILS_ENV: test
   BUNDLE_GEMFILE: Gemfile.mutation
@@ -39,7 +39,7 @@ env:
 jobs:
   mutation:
     name: "Mutation testing (changed code)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
 
     steps:
