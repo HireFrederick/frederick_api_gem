@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: vendor/bundle
-          key: mutation-gems-${{ runner.os }}-${{ hashFiles('Gemfile', 'Gemfile.mutation', '*.gemspec') }}
+          key: mutation-gems-ubuntu-22.04-ruby-${{ env.RUBY_VERSION }}-${{ hashFiles('Gemfile', 'Gemfile.mutation', '*.gemspec') }}
 
       # Evilution comes from the private BookerSoftwareInc/ms-evilution, so the
       # install needs a BUNDLE_GITHUB__COM secret that can read it. The gem has
