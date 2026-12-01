@@ -110,6 +110,15 @@ module FrederickAPI
     it 'starts every setting from DEFAULTS' do
       expect(described_class.new).to have_attributes(defaults)
     end
+
+    context 'when the flags are off' do
+      let(:defaults) { super().merge(jsonapi_campaign_check_enabled: false, emails_per_day_limit_enabled: false) }
+
+      it 'starts them off' do
+        expect(described_class.new).to have_attributes(jsonapi_campaign_check_enabled: false,
+                                                       emails_per_day_limit_enabled: false)
+      end
+    end
   end
 
   RSpec.describe '.config' do
