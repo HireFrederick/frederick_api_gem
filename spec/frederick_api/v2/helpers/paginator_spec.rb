@@ -22,7 +22,9 @@ describe FrederickAPI::V2::Helpers::Paginator do
 
   before do
     allow(FrederickAPI.config).to receive(:retry_times).and_return(retry_times)
-    allow(paginator).to receive(:sleep)
+    sleeps = 0
+    # A retry loop that never ends fails the example instead of hanging the suite.
+    allow(paginator).to receive(:sleep) { raise 'retried too often' if (sleeps += 1) > 10 }
   end
 
   describe 'superclass' do

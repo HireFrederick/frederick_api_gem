@@ -29,7 +29,9 @@ describe FrederickAPI::V2::Helpers::Retrier do
   describe '#retry_block' do
     before do
       allow(dummy_class_instance).to receive(:dummy_method).and_call_original
-      allow(dummy_class_instance).to receive(:sleep)
+      sleeps = 0
+      # A retry loop that never ends fails the example instead of hanging the suite.
+      allow(dummy_class_instance).to receive(:sleep) { raise 'retried too often' if (sleeps += 1) > 10 }
     end
 
     it 'expects to raise error after 3 retries' do

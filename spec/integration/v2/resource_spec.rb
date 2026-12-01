@@ -195,6 +195,14 @@ describe FrederickAPI::V2::Resource, :integration do
         context 'next link not found' do
           let(:next_link_obj) { {} }
 
+          before do
+            sleeps = 0
+            # A retry loop that never ends fails the example instead of hanging the suite.
+            allow_any_instance_of(FrederickAPI::V2::Helpers::Paginator).to receive(:sleep) do
+              raise 'retried too often' if (sleeps += 1) > 10
+            end
+          end
+
           it 'raises, does not make next request' do
             expect { pagination_result }.to raise_error(StandardError, 'next link not found')
             expect(a_request(:get, "#{base_url}?#{query_params}")).to have_been_made.once
