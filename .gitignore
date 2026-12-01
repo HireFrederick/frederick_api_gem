@@ -11,3 +11,6 @@
 .byebug_history
 *.gem
 Gemfile.lock
+# Mutation testing: Gemfile.mutation.lock is resolved locally and in CI (see Gemfile.mutation)
+/Gemfile.mutation.lock
+/.evilution/
