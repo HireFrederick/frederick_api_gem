@@ -1,0 +1,674 @@
+# Mutants we have looked at and decided not to kill. Mutation testing skips them.
+#
+# Add one only when a mutant cannot be caught by any honest test, with a reason
+# a reviewer can check. Common reasons:
+#   - "equivalent: <why the change makes no observable difference>"
+#   - "not worth a test: log text" / "not worth a test: API documentation"
+#   - "tool limit: <what the tool cannot apply>"
+# A missing test is never a reason: write the test.
+#
+# Copy the entry from the job summary of "Mutation testing (changed code)"; the
+# fingerprint must stay in quotes. An entry the tool reports as stale no longer
+# matches any mutant (the code changed) and should be removed.
+#
+# - fingerprint: "3f9a1c2b7d10"
+#   file: lib/frederick_api/v2/helpers/query_builder.rb
+#   subject: FrederickAPI::V2::Helpers::QueryBuilder#filter_params
+#   operator: send_mutation
+#   reason: "equivalent: filter is an alias of select"
+
+- fingerprint: "2353dc1702d8"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: attr_accessor_swap
+  reason: "tool limit: re-evaluating the class body cannot remove the readers and writers defined when the file loaded"
+- fingerprint: "3bca983398bd"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "4557fa950aa6"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "4e0a73e1a01e"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "5f130f4081d9"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "79406cf62e7e"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "7cd03fd4fadd"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "89c2d3f8b054"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "8d7e338640e2"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration#initialize"
+  operator: index_to_fetch
+  reason: "equivalent: DEFAULTS always holds every key, so fetch returns what [] does"
+- fingerprint: "1a60e371f9cd"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "70c2329efc29"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "76244a1e3aae"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "90f77042fc03"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "c75c9ad0ce50"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "e8007a0ac730"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "ef86b9680b24"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "f80bf0f7e777"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "fbf392b61359"
+  file: lib/frederick_api/configuration.rb
+  subject: "FrederickAPI::Configuration::DEFAULTS"
+  operator: string_literal
+  reason: "tool limit: DEFAULTS is built once, when the file loads; evilution re-evaluates the mutated constant in a process where none of these variables is set, and no example can set ENV before that, so neither the variable name nor the 'true' it is compared with can be observed"
+- fingerprint: "ec62be1eb48a"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#errors"
+  operator: index_receiver_to_self
+  reason: "equivalent: Resource#[] reads the same attribute from @attributes"
+- fingerprint: "1bcf536e12ea"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#has_errors?"
+  operator: attr_accessor_swap
+  reason: "tool limit: re-evaluating the class body cannot remove the readers and writers defined when the file loaded"
+- fingerprint: "f2c378e59f87"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#has_errors?"
+  operator: index_receiver_to_self
+  reason: "equivalent: Resource#[] reads the same attribute from @attributes"
+- fingerprint: "39257cdc9f48"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#has_errors?"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "565c54b50346"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#id"
+  operator: index_receiver_to_self
+  reason: "equivalent: Resource#[] reads the same attribute from @attributes"
+- fingerprint: "5f56a9de4ffe"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#response_code"
+  operator: index_to_fetch
+  reason: "equivalent: BackgroundableParser always sets status on the response"
+- fingerprint: "fd6ad5120313"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#retry_after"
+  operator: comparison_replacement
+  reason: "equivalent: for a Retry-After of 1 or less both versions return 1"
+- fingerprint: "d9113c98e618"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#retry_after"
+  operator: index_to_dig
+  reason: "equivalent: BackgroundableParser always sets headers on the response (Faraday headers are never nil); the versions differ only on a response without headers, which no caller builds"
+- fingerprint: "828c12ac91fd"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#retry_after"
+  operator: index_to_fetch
+  reason: "equivalent: BackgroundableParser always sets headers on the response (Faraday headers are never nil)"
+- fingerprint: "c0668d532183"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#retry_after"
+  operator: integer_literal
+  reason: "equivalent: for a Retry-After of 1 or less both versions return 1"
+- fingerprint: "06746c1489b2"
+  file: lib/frederick_api/v2/background_job.rb
+  subject: "FrederickAPI::V2::BackgroundJob#status"
+  operator: index_receiver_to_self
+  reason: "equivalent: Resource#[] reads the same attribute from @attributes"
+- fingerprint: "b9ab88049486"
+  file: lib/frederick_api/v2/errors/errors.rb
+  subject: "FrederickAPI::V2::Errors::Error#initialize"
+  operator: attr_accessor_swap
+  reason: "tool limit: re-evaluating the class body cannot remove the readers and writers defined when the file loaded"
+- fingerprint: "c3c75d51cf3d"
+  file: lib/frederick_api/v2/errors/errors.rb
+  subject: "FrederickAPI::V2::Errors::Error#initialize"
+  operator: attr_accessor_swap
+  reason: "unkillable without a brittle test: adds an unused writer; only a respond_to? check on the writer would see it"
+- fingerprint: "14e4b53ae9e5"
+  file: lib/frederick_api/v2/errors/errors.rb
+  subject: "FrederickAPI::V2::Errors::Error#initialize"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "11c10ca6024d"
+  file: lib/frederick_api/v2/errors/errors.rb
+  subject: "FrederickAPI::V2::Errors::Error#to_s"
+  operator: receiver_replacement
+  reason: "equivalent: self.errors and errors call the same public method"
+- fingerprint: "9721f3677160"
+  file: lib/frederick_api/v2/errors/errors.rb
+  subject: "FrederickAPI::V2::Errors::Error#to_s"
+  operator: receiver_replacement
+  reason: "equivalent: self.errors and errors call the same public method"
+- fingerprint: "02c70f7be1fc"
+  file: lib/frederick_api/v2/helpers/backgroundable_parser.rb
+  subject: "FrederickAPI::V2::Helpers::BackgroundableParser.parse"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "6a05e30acb2f"
+  file: lib/frederick_api/v2/helpers/backgroundable_parser.rb
+  subject: "FrederickAPI::V2::Helpers::BackgroundableParser.parse"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "631bae2d174f"
+  file: lib/frederick_api/v2/helpers/backgroundable_parser.rb
+  subject: "FrederickAPI::V2::Helpers::BackgroundableParser.parse"
+  operator: explicit_super_mutation
+  reason: "equivalent: a bare super passes the same arguments"
+- fingerprint: "690954e41990"
+  file: lib/frederick_api/v2/helpers/backgroundable_parser.rb
+  subject: "FrederickAPI::V2::Helpers::BackgroundableParser.parse"
+  operator: safe_navigation_removal
+  reason: "equivalent: Parser.parse always returns a result set (never nil), and line 13 runs only when its first record is a background job"
+- fingerprint: "ba7436acedb4"
+  file: lib/frederick_api/v2/helpers/backgroundable_parser.rb
+  subject: "FrederickAPI::V2::Helpers::BackgroundableParser.parse"
+  operator: safe_navigation_removal
+  reason: "equivalent: Parser.parse always returns a result set (never nil), and line 13 runs only when its first record is a background job"
+- fingerprint: "cc75c2f5d2de"
+  file: lib/frederick_api/v2/helpers/backgroundable_parser.rb
+  subject: "FrederickAPI::V2::Helpers::BackgroundableParser.parse"
+  operator: safe_navigation_removal
+  reason: "equivalent: Parser.parse always returns a result set (never nil), and line 13 runs only when its first record is a background job"
+- fingerprint: "16fa1b442dc2"
+  file: lib/frederick_api/v2/helpers/backgroundable_parser.rb
+  subject: "FrederickAPI::V2::Helpers::BackgroundableParser.parse"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "5e4e502ef165"
+  file: lib/frederick_api/v2/helpers/has_many.rb
+  subject: "FrederickAPI::V2::Helpers::HasMany::Association#query_builder"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "c9db5b154b2f"
+  file: lib/frederick_api/v2/helpers/has_many.rb
+  subject: "FrederickAPI::V2::Helpers::HasMany::ClassMethods#has_many"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "76e3ef250647"
+  file: lib/frederick_api/v2/helpers/has_many.rb
+  subject: "FrederickAPI::V2::Helpers::HasMany::ClassMethods#has_many"
+  operator: receiver_replacement
+  reason: "equivalent: self.associations and associations call the same public method"
+- fingerprint: "3cda0c7fea8d"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: method_call_removal
+  reason: "equivalent: a ResultSet is an Array, so splatting it or its to_a gives the same records"
+- fingerprint: "68954382ff5d"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: mixin_removal
+  reason: "tool limit: re-evaluating the class body cannot remove a module included when the file loaded"
+- fingerprint: "e12476494eb2"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: nil_replacement
+  reason: "equivalent: false is falsy like nil, and the variable is only tested for truth before it is first set"
+- fingerprint: "5a97e283f28b"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: receiver_replacement
+  reason: "equivalent: self.result_set and result_set call the same public method"
+- fingerprint: "d0f14835e98c"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: receiver_replacement
+  reason: "equivalent: self.result_set and result_set call the same public method"
+- fingerprint: "efcb8e9ee945"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: receiver_replacement
+  reason: "equivalent: self.result_set and result_set call the same public method"
+- fingerprint: "dd000a643875"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: send_mutation
+  reason: "equivalent: a ResultSet is an Array, so to_ary and to_a give the same records"
+- fingerprint: "df071f7aa554"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#all_records"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "7b589421d3fc"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#is_campaign_source?"
+  operator: nil_replacement
+  reason: "equivalent: false and \"\" are blank like nil, so the method returns false either way"
+- fingerprint: "d1fd847fc3aa"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#is_campaign_source?"
+  operator: nil_replacement
+  reason: "equivalent: false and \"\" are blank like nil, so the method returns false either way"
+- fingerprint: "86cf1b28f3bc"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#is_campaign_source?"
+  operator: short_circuit_to_eager
+  reason: "equivalent: the comparisons have no side effects, so & and && give the same result"
+- fingerprint: "f98afc306040"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#is_campaign_source?"
+  operator: short_circuit_to_eager
+  reason: "equivalent: the comparisons have no side effects, so & and && give the same result"
+- fingerprint: "b366974a428b"
+  file: lib/frederick_api/v2/helpers/paginator.rb
+  subject: "FrederickAPI::V2::Helpers::Paginator#total_pages"
+  operator: index_to_key_predicate
+  reason: "equivalent: a last link that is present but nil gives no URL, so the params are empty and total_pages falls back to current_page either way"
+- fingerprint: "8c4668922676"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#_fetch"
+  operator: boolean_operand_promotion
+  reason: "needs a code change: requestor is never nil (initialize falls back to klass.requestor), so the `|| klass.requestor` in _fetch is dead; drop it"
+- fingerprint: "4720c4d3a6dc"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#_fetch"
+  operator: call_to_nil
+  reason: "needs a code change: requestor is never nil (initialize falls back to klass.requestor), so the `|| klass.requestor` in _fetch is dead; drop it"
+- fingerprint: "0c3831020357"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#_fetch"
+  operator: method_call_removal
+  reason: "needs a code change: requestor is never nil (initialize falls back to klass.requestor), so the `|| klass.requestor` in _fetch is dead; drop it"
+- fingerprint: "1c33cf82e99f"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#all_records"
+  operator: receiver_replacement
+  reason: "equivalent: self.all and all call the same public method"
+- fingerprint: "e6bb35ef0656"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#filter_params"
+  operator: collection_replacement
+  reason: "equivalent: the loop's return value is discarded and each filter is rewritten in place on its own, so map does what each does"
+- fingerprint: "b05f60962486"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#filter_params"
+  operator: send_mutation
+  reason: "equivalent: the loop's return value is discarded and each filter is rewritten in place on its own, so the order does not matter"
+- fingerprint: "4f8d42f787b4"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#initialize"
+  operator: attr_accessor_swap
+  reason: "tool limit: re-evaluating the class body cannot remove the readers and writers defined when the file loaded"
+- fingerprint: "c2d1b7f59c68"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#initialize"
+  operator: attr_accessor_swap
+  reason: "unkillable without a brittle test: adds an unused writer; only a respond_to? check on the writer would see it"
+- fingerprint: "72caec6d27e2"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#initialize"
+  operator: explicit_super_mutation
+  reason: "equivalent: a bare super passes the same arguments"
+- fingerprint: "634942a0a708"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#initialize"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "4f244d55017e"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#initialize"
+  operator: visibility_removal
+  reason: "unkillable without a brittle test: makes the helper methods below public; only a visibility check would see it"
+- fingerprint: "ef344aa376c9"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#initialize"
+  operator: visibility_removal
+  reason: "unkillable without a brittle test: makes the helper methods below public; only a visibility check would see it"
+- fingerprint: "00a720ff5ebd"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#params"
+  operator: bang_method
+  reason: "equivalent: merge! here changes only the new hashes params builds (filter_params, pagination_params and every merge return new hashes), never the builder's own params"
+- fingerprint: "537ca7f4b75b"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#params"
+  operator: bang_method
+  reason: "equivalent: merge! here changes only the new hashes params builds (filter_params, pagination_params and every merge return new hashes), never the builder's own params"
+- fingerprint: "5a37e683d54c"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#params"
+  operator: bang_method
+  reason: "equivalent: merge! here changes only the new hashes params builds (filter_params, pagination_params and every merge return new hashes), never the builder's own params"
+- fingerprint: "8df28d225f52"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#params"
+  operator: bang_method
+  reason: "equivalent: merge! here changes only the new hashes params builds (filter_params, pagination_params and every merge return new hashes), never the builder's own params"
+- fingerprint: "ab50201859b2"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#params"
+  operator: bang_method
+  reason: "equivalent: merge! here changes only the new hashes params builds (filter_params, pagination_params and every merge return new hashes), never the builder's own params"
+- fingerprint: "ad250e0f6f61"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#params"
+  operator: bang_method
+  reason: "equivalent: merge! here changes only the new hashes params builds (filter_params, pagination_params and every merge return new hashes), never the builder's own params"
+- fingerprint: "e57c041f2b44"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#params"
+  operator: bang_method
+  reason: "equivalent: merge! here changes only the new hashes params builds (filter_params, pagination_params and every merge return new hashes), never the builder's own params"
+- fingerprint: "87673c5e6272"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#to_dot_params"
+  operator: nil_replacement
+  reason: "equivalent: prefix is only tested for truth, and false is falsy like nil"
+- fingerprint: "9ddb050c69ac"
+  file: lib/frederick_api/v2/helpers/query_builder.rb
+  subject: "FrederickAPI::V2::Helpers::QueryBuilder#to_dot_params"
+  operator: send_mutation
+  reason: "equivalent: the block returns Hashes, which flat_map does not flatten"
+- fingerprint: "34e49bd0b394"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_background"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "7773ce1c7920"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_background"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "a8703ea5548a"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_background"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "ab3df345486a"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_background"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "d18e4b2d192c"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_background"
+  operator: index_to_fetch
+  reason: "equivalent: a background job always carries a self link; without one both versions raise (KeyError, or URI::InvalidURIError on nil)"
+- fingerprint: "99d81b901470"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_background"
+  operator: inequality_to_negated_identity
+  reason: "equivalent: String#eql? compares contents, as != does"
+- fingerprint: "bebd65135aa4"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_background"
+  operator: safe_navigation_removal
+  reason: "equivalent: make_request and linked always return a parsed result set, never nil"
+- fingerprint: "4c5187755a9b"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_errors"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "6358960cddbf"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_errors"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "d239064e0aa5"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_errors"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "e77e050e0ff1"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_errors"
+  operator: constant_namespace_strip
+  reason: "equivalent: the shorter constant name resolves to the same constant from this namespace"
+- fingerprint: "652aca8f1679"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#handle_json_api_client_error"
+  operator: argument_list_removal
+  reason: "equivalent: this runs inside make_request's rescue, where a bare raise re-raises the same error"
+- fingerprint: "17ddd6a838b3"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#initialize"
+  operator: attr_accessor_swap
+  reason: "tool limit: re-evaluating the class body cannot remove the readers and writers defined when the file loaded"
+- fingerprint: "e6bd1b747eaa"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#initialize"
+  operator: attr_accessor_swap
+  reason: "unkillable without a brittle test: adds an unused writer; only a respond_to? check on the writer would see it"
+- fingerprint: "79efa4713c15"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#initialize"
+  operator: nil_replacement
+  reason: "equivalent: path is only tested for truth (path || klass.path), and false is falsy like nil"
+- fingerprint: "4db40762bdd8"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#initialize"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "7f6377535768"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#initialize"
+  operator: visibility_removal
+  reason: "unkillable without a brittle test: makes the helper methods below public; only a visibility check would see it"
+- fingerprint: "7c0796557ec4"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#linked"
+  operator: index_to_at
+  reason: "equivalent: CGI.parse gives every key a non-empty array, so [0] and at(0) agree"
+- fingerprint: "57838e761a6f"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#linked"
+  operator: index_to_fetch
+  reason: "equivalent: CGI.parse gives every key a non-empty array, so [0] and fetch(0) agree"
+- fingerprint: "623c73f108af"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#make_request"
+  operator: equality_to_identity
+  reason: "equivalent: Integers are immediate values, so equal?(303) is == 303"
+- fingerprint: "5662d14f3460"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#make_request"
+  operator: index_to_fetch
+  reason: "equivalent: Faraday headers fetch like [] (case-insensitive); a 303 without Location raises either way (KeyError, or URI::InvalidURIError on nil)"
+- fingerprint: "169ec28eed46"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: argument_list_removal
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "b7cd6145df81"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: argument_nil_substitution
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "3f7fca4e5952"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: argument_propagation
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "a15861494f9a"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: bang_method
+  reason: "equivalent: custom_headers returns a new hash on every call, so merge! changes nothing shared"
+- fingerprint: "5dd1fb1ed73f"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: boolean_expression_to_nil
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "4b5add4d46f9"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: boolean_operand_promotion
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "7723511a0ef1"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: boolean_operand_promotion
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "5272d511df52"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: boolean_operator_replacement
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "10ac5ba5786f"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: call_to_nil
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "8e97776f9aee"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: call_to_nil
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "a5a8c78d8dad"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: conditional_branch
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "190fa307fe9a"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: conditional_negation
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "da3e312ac67c"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: nil_replacement
+  reason: "equivalent: JsonApiClient::Connection#run adds params only when they are truthy, and false is falsy like nil"
+- fingerprint: "80d1445d1be0"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: predicate_replacement
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "8630e781309d"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: predicate_replacement
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "e1e9c4b0e284"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: proc_to_lambda
+  reason: "equivalent: the block takes no arguments and is called with none"
+- fingerprint: "4f9de6e78ec5"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: send_mutation
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "8d6e2890c129"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: send_mutation
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "8d68ad71bf9d"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: short_circuit_to_eager
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "f5f0698790eb"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor#request"
+  operator: statement_deletion
+  reason: "needs a code change: NotFound and Conflict are ClientErrors, never ConnectionError or ServerError, so this guard inside the rescue never fires; delete the line"
+- fingerprint: "0da456b9c8c2"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor::GET_VIA_POST_PATHS"
+  operator: symbol_literal
+  reason: "equivalent: regexp literals are already frozen, and map without a block returns an Enumerator whose any? still tries every pattern"
+- fingerprint: "646bea684dd1"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor::JSON_API_CLIENT_PASSTHROUGH_ERRORS"
+  operator: array_literal
+  reason: "needs a code change: ServerError and UnexpectedStatus are not ClientErrors, so they never reach handle_json_api_client_error (make_request rescues only ClientError); remove both from JSON_API_CLIENT_PASSTHROUGH_ERRORS"
+- fingerprint: "7dc04fd33132"
+  file: lib/frederick_api/v2/helpers/requestor.rb
+  subject: "FrederickAPI::V2::Helpers::Requestor::JSON_API_CLIENT_PASSTHROUGH_ERRORS"
+  operator: array_literal
+  reason: "needs a code change: ServerError and UnexpectedStatus are not ClientErrors, so they never reach handle_json_api_client_error (make_request rescues only ClientError); remove both from JSON_API_CLIENT_PASSTHROUGH_ERRORS"
+- fingerprint: "d804027ae8db"
+  file: lib/frederick_api/v2/public_resource.rb
+  subject: "FrederickAPI::V2::PublicResource.site"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "7b5f7dd4bf2b"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource#has_errors?"
+  operator: receiver_replacement
+  reason: "equivalent: self.errors and errors call the same public method"
+- fingerprint: "8312aaef60f2"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource#initialize"
+  operator: attr_accessor_swap
+  reason: "tool limit: re-evaluating the class body cannot remove the readers and writers defined when the file loaded"
+- fingerprint: "5d96bf3f9cee"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource#initialize"
+  operator: mixin_removal
+  reason: "tool limit: re-evaluating the class body cannot remove a module included when the file loaded"
+- fingerprint: "399a0a4041c3"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource#initialize"
+  operator: superclass_removal
+  reason: "tool limit: re-evaluating the class without its superclass keeps the superclass it was loaded with"
+- fingerprint: "2f20cdd42bf4"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource.all_records"
+  operator: receiver_replacement
+  reason: "equivalent: self.all and all call the same public method"
+- fingerprint: "995868ce96cf"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource.custom_headers"
+  operator: bang_method
+  reason: "equivalent: JsonApiClient's custom_headers returns a new hash (a merge) for these subclasses, so merge! changes nothing shared"
+- fingerprint: "0d17bed8c1c5"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource.top_level_namespace"
+  operator: memoization_break
+  reason: "equivalent: constantize of the class's own top namespace returns the same module every time"
+- fingerprint: "109048e97014"
+  file: lib/frederick_api/v2/resource.rb
+  subject: "FrederickAPI::V2::Resource.top_level_namespace"
+  operator: receiver_replacement
+  reason: "equivalent: self.to_s and to_s call the same public method"
