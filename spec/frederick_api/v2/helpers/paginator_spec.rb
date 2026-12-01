@@ -275,6 +275,18 @@ describe FrederickAPI::V2::Helpers::Paginator do
       end
     end
 
+    it 'reads a flat list of filters too' do
+      link = "http://test.host/v2/locations/abc-123/contacts?#{URI.encode_www_form('filter.filters' => [campaign_filter].to_json)}"
+
+      expect(build_paginator(links: { 'first' => link }).is_campaign_source?).to be true
+    end
+
+    it 'skips filters that lack the operator, interaction type or source type' do
+      link = filters_link([{ 'value' => 'x' }, campaign_filter])
+
+      expect(build_paginator(links: { 'first' => link }).is_campaign_source?).to be true
+    end
+
     it 'is false without filters' do
       link = 'http://test.host/v2/locations/abc-123/contacts?page.number=1'
 
@@ -314,15 +326,23 @@ describe FrederickAPI::V2::Helpers::Paginator do
       let(:sent_today) { nil }
 
       it 'counts the whole limit' do
-        expect(paginator.eligible_page_count).to eq 10
+        allow(FrederickAPI.config).to receive(:emails_per_day_limit).and_return(1999)
+
+        expect(paginator.eligible_page_count).to eq 9
       end
     end
 
     context 'without a batch size' do
       let(:batch_size) { nil }
 
-      it 'uses batches of 1000' do
-        expect(paginator.eligible_page_count).to eq 1
+      [[1000, 1], [1001, 0]].each do |sent, pages|
+        context "with #{sent} emails sent" do
+          let(:sent_today) { sent }
+
+          it "uses batches of 1000 (#{pages} left)" do
+            expect(paginator.eligible_page_count).to eq pages
+          end
+        end
       end
     end
 
