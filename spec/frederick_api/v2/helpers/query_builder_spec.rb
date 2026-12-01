@@ -130,7 +130,7 @@ describe FrederickAPI::V2::Helpers::QueryBuilder do
 
     it 'leaves the query it was chained from unchanged' do
       base = FrederickAPI::V2::Contact.where(location_id: 'loc-1', name: 'Circuit').page(1).with_params(source: 'a')
-      before = base.params
+      before = base.params.deep_dup
 
       base.where(location_id: 'loc-2', email: 'circuit-user@gmail.com').page(3).with_params(source: 'b').includes(:x)
 
