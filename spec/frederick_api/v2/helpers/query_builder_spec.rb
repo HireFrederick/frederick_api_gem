@@ -85,4 +85,94 @@ describe FrederickAPI::V2::Helpers::QueryBuilder do
       expect(query_builder.to_dot_params(select_params)).to eq('fields.billing_contacts' => 'title,body')
     end
   end
+
+  describe '#initialize, without a requestor' do
+    it "uses the resource class's requestor" do
+      requestor = described_class.new(FrederickAPI::V2::User).requestor
+
+      expect(requestor).to be_an_instance_of(FrederickAPI::V2::Helpers::Requestor)
+      expect(requestor.path).to be_nil
+      expect(requestor.resource_path({})).to eq 'users'
+    end
+  end
+
+  describe '#params, of a chained query' do
+    let(:query) do
+      FrederickAPI::V2::Contact
+        .where(location_id: 'loc-1', name: 'Circuit')
+        .includes(:contact_lists)
+        .includes(:interactions)
+        .order(:created_at)
+        .page(2)
+        .per(10)
+        .with_params(source: 'circuit')
+        .with_params(view: 'full')
+    end
+
+    it 'flattens nested params to dots and keeps the order, path and extra params' do
+      expect(query.params).to eq(
+        'filter.name' => 'Circuit',
+        'page.number' => 2,
+        'page.size' => 10,
+        'include' => 'contact_lists,interactions',
+        sort: 'created_at',
+        path: { location_id: 'loc-1' },
+        source: 'circuit',
+        view: 'full'
+      )
+    end
+
+    it 'adds the primary key' do
+      query = described_class.new(FrederickAPI::V2::User, primary_key: 'user-1').where(name: 'Circuit')
+
+      expect(query.params).to include(id: 'user-1', 'filter.name' => 'Circuit')
+    end
+
+    it 'leaves the query it was chained from unchanged' do
+      base = FrederickAPI::V2::Contact.where(location_id: 'loc-1', name: 'Circuit').page(1).with_params(source: 'a')
+      before = base.params
+
+      base.where(location_id: 'loc-2', email: 'circuit-user@gmail.com').page(3).with_params(source: 'b').includes(:x)
+
+      expect(base.params).to eq before
+    end
+  end
+
+  describe '#filter_params, with an Array subclass value' do
+    let(:ids) { Class.new(Array).new(%w[a b]) }
+
+    it 'joins it like an Array' do
+      expect(FrederickAPI::V2::User.where(id: ids).filter_params).to eq(filter: { id: 'a,b' })
+    end
+  end
+
+  describe '#to_dot_params, with a nested HashWithIndifferentAccess' do
+    it 'flattens it like a Hash' do
+      params = { filter: ActiveSupport::HashWithIndifferentAccess.new(name: 'Circuit') }
+
+      expect(query_builder.to_dot_params(params)).to eq('filter.name' => 'Circuit')
+    end
+
+    it 'returns an empty hash for an empty hash' do
+      expect(query_builder.to_dot_params({})).to eq({})
+    end
+  end
+
+  describe 'fetching through a given requestor' do
+    let(:url) { 'http://test.host/v2/custom/users' }
+    let(:requestor) { FrederickAPI::V2::Helpers::Requestor.new(FrederickAPI::V2::User, url) }
+
+    before do
+      stub_request(:get, url).with(query: { 'filter.name' => 'Circuit', 'page.number' => '2' })
+        .to_return(headers: { content_type: 'application/vnd.api+json' },
+                   body: { data: [{ id: 'u1', type: 'users', attributes: { first_name: 'Circuit' } }] }.to_json)
+    end
+
+    it 'keeps the requestor through chained calls and requests its path' do
+      users = described_class.new(FrederickAPI::V2::User, requestor: requestor).where(name: 'Circuit').page(2).to_a
+
+      expect(users.map(&:first_name)).to eq ['Circuit']
+      expect(a_request(:get, url).with(query: { 'filter.name' => 'Circuit', 'page.number' => '2' })).to have_been_made
+    end
+  end
 end
