@@ -64,5 +64,76 @@ module FrederickAPI
     end
   end
 
-  # TODO: backfill specs for ENV-based defaults
+  RSpec.describe Configuration, '::DEFAULTS' do
+    let(:variables) do
+      %w[FREDERICK_API_BASE_URL FREDERICK_API_PUBLIC_BASE_URL FREDERICK_API_KEY FREDERICK_API_RETRY_TIMES
+         JSONAPI_CAMPAIGN_CHECK_ENABLED EMAILS_PER_DAY_LIMIT FROLODEX_BATCH_FETCH_SIZE]
+    end
+
+    # DEFAULTS is built once, when the file loads, from the environment of the process.
+    before { skip 'a configuration variable is set in this environment' if variables.any? { |name| ENV.key?(name) } }
+
+    it 'points at staging with no API key, one retry and the 1000 limits when no variable is set' do
+      expect(described_class::DEFAULTS).to eq(
+        base_url: 'https://api.staging.hirefrederick.com',
+        public_base_url: 'https://api.public.staging.hirefrederick.com',
+        api_key: nil,
+        retry_times: 1,
+        jsonapi_campaign_check_enabled: false,
+        emails_per_day_limit: 1000,
+        frolodex_batch_fetch_size: 1000,
+        emails_per_day_limit_enabled: false
+      )
+    end
+
+    it 'is frozen' do
+      expect(described_class::DEFAULTS).to be_frozen
+    end
+  end
+
+  RSpec.describe Configuration, '#initialize' do
+    let(:defaults) do
+      {
+        base_url: 'https://api.circuit.example.com',
+        public_base_url: 'https://public.circuit.example.com',
+        api_key: 'not-a-real-key',
+        retry_times: 7,
+        jsonapi_campaign_check_enabled: true,
+        emails_per_day_limit: 11,
+        frolodex_batch_fetch_size: 13,
+        emails_per_day_limit_enabled: true
+      }
+    end
+
+    before { stub_const('FrederickAPI::Configuration::DEFAULTS', defaults) }
+
+    it 'starts every setting from DEFAULTS' do
+      expect(described_class.new).to have_attributes(defaults)
+    end
+  end
+
+  RSpec.describe '.config' do
+    let!(:prev_config) { FrederickAPI.config }
+
+    after { FrederickAPI.config = prev_config }
+
+    it 'builds a Configuration on first use and returns the same one afterwards' do
+      FrederickAPI.config = nil
+      config = FrederickAPI.config
+      expect(config).to be_a(Configuration)
+      expect(FrederickAPI.config).to be(config)
+    end
+
+    it 'keeps a configuration that was set' do
+      config = Configuration.new
+      FrederickAPI.config = config
+      expect(FrederickAPI.config).to be(config)
+    end
+  end
+
+  RSpec.describe '.configure' do
+    it 'yields the current configuration' do
+      expect { |block| FrederickAPI.configure(&block) }.to yield_with_args(FrederickAPI.config)
+    end
+  end
 end
