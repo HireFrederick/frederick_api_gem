@@ -1,0 +1,18 @@
+# frozen_string_literal: true
+
+# The gem's bundle plus Evilution, for the mutation testing workflow only
+# (.github/workflows/mutation-change.yml). Keeping it out of the Gemfile keeps it
+# out of the gem's bundle. The gem commits no Gemfile.lock, so CI resolves
+# Gemfile.mutation.lock (gitignored) fresh, as ci_steps.yml does the Gemfile.
+eval_gemfile 'Gemfile'
+
+group :test do
+  # BookerSoftwareInc/ms-evilution: a private fork of marinazzio/evilution (MIT)
+  # with per-worker database isolation, whole-suite coverage targeting and
+  # --changed-since. Pinned to a commit, not a tag (a tag can be moved), so a
+  # run is reproducible.
+  gem 'evilution',
+      git: 'https://github.com/BookerSoftwareInc/ms-evilution.git',
+      ref: '10d386249ddf8920de0b04043148b453aa68183a', # v1.5.1-ms.10
+      require: false
+end

@@ -1,0 +1,104 @@
+# Mutation testing of what a pull request changed.
+#
+# Evilution changes the methods the PR touched in small ways (mutants) and runs
+# the examples that execute those lines. A mutant no test notices "survives":
+# a missing or too loose assertion. Fix it with a test; a mutant no honest test
+# can catch goes in .evilution-suppressions.yml with a reason (the job summary
+# has the entry).
+# The job fails when a mutant survives (suppressed mutants do not count).
+# Not a required check: a red run is visible on the PR, not a merge block.
+name: "Mutation testing (changed code)"
+on:
+  pull_request:
+    paths:
+      - "lib/**/*.rb"
+      # The check's own setup, so a change to it is tested on its PR
+      - "Gemfile.mutation"
+      - ".github/workflows/mutation-change.yml"
+      - "script/mutation_summary.rb"
+      - ".evilution-suppressions.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# The same environment as the RSpec job in ci_steps.yml: the gem needs no
+# database or Redis, and its own bundle comes from rubygems.org only. The
+# runner is ubuntu-22.04, as in the other gems' mutation checks.
+env:
+  RUBY_VERSION: 3.3.13
+  DOCKER: true
+  RAILS_ENV: test
+  BUNDLE_GEMFILE: Gemfile.mutation
+
+jobs:
+  mutation:
+    name: "Mutation testing (changed code)"
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # --changed-since needs the merge base with the target branch
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - name: Cache gems
+        uses: actions/cache@v4
+        with:
+          path: vendor/bundle
+          key: mutation-gems-ubuntu-22.04-ruby-${{ env.RUBY_VERSION }}-${{ hashFiles('Gemfile', 'Gemfile.mutation', '*.gemspec') }}
+
+      # Evilution comes from the private BookerSoftwareInc/ms-evilution, so the
+      # install needs a BUNDLE_GITHUB__COM secret that can read it. The gem has
+      # no Gemfile.lock (it is gitignored), so the bundle is resolved here.
+      - name: Install gems
+        env:
+          BUNDLE_GITHUB__COM: ${{ secrets.BUNDLE_GITHUB__COM }}
+        run: |
+          if [ -z "$BUNDLE_GITHUB__COM" ]; then
+            echo "::error::The BUNDLE_GITHUB__COM secret is not set: it needs read access to BookerSoftwareInc/ms-evilution"
+            exit 1
+          fi
+          bundle config set --local path vendor/bundle
+          bundle install --jobs 4
+
+      # The suite takes seconds, so --example-targeting suite builds its
+      # coverage map in the run; no cached map is needed.
+      - name: Mutation test the changed methods
+        run: |
+          set +e
+          bundle exec evilution run --changed-since "origin/${{ github.base_ref }}" \
+            --example-targeting suite --jobs 2 --format json --output tmp/evilution.json
+          code=$?
+          echo "evilution exited $code"
+          [ "$code" -le 1 ] # 1 is a score below --min-score or a file without specs; 2 is a tool error
+
+      - name: Summarise
+        if: always()
+        env:
+          BASE_SUPPRESSIONS: tmp/base-suppressions.yml
+        run: |
+          mkdir -p tmp
+          git show "origin/${{ github.base_ref }}:.evilution-suppressions.yml" > tmp/base-suppressions.yml 2>/dev/null || echo "[]" > tmp/base-suppressions.yml
+          ruby script/mutation_summary.rb tmp/evilution.json 50 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evilution-changed-${{ github.event.pull_request.number }}
+          path: tmp/evilution.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Fail when a mutant survived
+        run: ruby script/mutation_summary.rb tmp/evilution.json --check
