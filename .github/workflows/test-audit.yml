@@ -1,0 +1,202 @@
+# Daily test-coverage report for frederick_api_gem (shared Marketing Suite gem).
+#
+# Same contract as the 16 service repos' test-audit workflows: produces the
+# test-audit-report artifact (merged SimpleCov line+branch coverage per layer
+# + audit-summary.json) that the ms-test-health-dashboard aggregator reads.
+# Gems run a single RSpec pass per layer (unit / integration by spec folder);
+# no Cucumber, no JS suites.
+#
+# The pull_request trigger (scoped to this file) exists so the run can be
+# verified on the PR branch before merge.
+name: Test audit
+on:
+  schedule:
+  - cron: '10 4 * * *' # daily; staggered after the services' 04:00 UTC runs, before the 06:37 aggregator
+  workflow_dispatch:
+    inputs:
+      run_label:
+        description: Label for this run (baseline, flaky-1, ...)
+        required: false
+        default: baseline
+  pull_request:
+    paths:
+    - .github/workflows/test-audit.yml
+permissions:
+  contents: read
+env:
+  RUBY_VERSION: '3.3' # latest 3.3.x; exact 3.3.10 is no longer built for ubuntu-latest (26.04) runners
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    name: Inventory (dry run)
+    timeout-minutes: 30
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    - name: Install Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ env.RUBY_VERSION }}
+    - name: Bundle install
+      run: bundle install --jobs 4 --retry 3
+    - name: Add SimpleCov through Gemfile.audit (real Gemfile and lockfile untouched; locked versions kept)
+      env:
+        BUNDLE_FROZEN: 'false'
+        BUNDLE_DEPLOYMENT: 'false'
+      run: |
+        [ -f Gemfile.lock ] && cp Gemfile.lock Gemfile.audit.lock || true
+        BUNDLE_GEMFILE=Gemfile.audit bundle install --jobs 4 --retry 3
+        BUNDLE_GEMFILE=Gemfile.audit bundle exec ruby -e 'require "simplecov"; puts "simplecov #{SimpleCov::VERSION} ready"'
+    - name: Record run metadata
+      env:
+        RUN_LABEL: ${{ inputs.run_label }}
+      run: |
+        mkdir -p audit
+        jq -n \
+          --arg repo "${{ github.repository }}" \
+          --arg sha "${{ github.sha }}" \
+          --arg ref "${{ github.ref_name }}" \
+          --arg run_id "${{ github.run_id }}" \
+          --arg run_attempt "${{ github.run_attempt }}" \
+          --arg run_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+          --arg label "$RUN_LABEL" \
+          --arg cucumber_opts "" \
+          --arg started_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          '$ARGS.named' > audit/meta.json
+        cat audit/meta.json
+    - name: Assign every spec file to a layer
+      run: |
+        find spec -name '*_spec.rb' | sort | awk '{ layer = ($0 ~ "/(controllers|requests|routing|views|mailers|integration|features|system)/") ? "integration" : "unit"; print layer "\t" $0 }' > audit/spec-files-layers.tsv
+        cut -f1 audit/spec-files-layers.tsv | sort | uniq -c
+    - name: RSpec inventory (dry run lists every example, executes nothing)
+      env:
+        SIMPLECOV_COMMAND_NAME: inventory
+        BUNDLE_GEMFILE: Gemfile.audit
+      run: bundle exec rspec --dry-run --format json --out audit/rspec-inventory.json --format progress
+    - name: Test stack versions
+      if: always()
+      env:
+        BUNDLE_GEMFILE: Gemfile.audit
+      run: bundle list | grep -E ' (rails|rspec-core|rspec-rails|simplecov|factory_bot|vcr|webmock|shoulda-matchers|database_cleaner|timecop) \(' | tee audit/test-stack.txt
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: audit-inventory
+        path: audit/
+        retention-days: 14
+  rspec:
+    runs-on: ubuntu-latest
+    name: RSpec ${{ matrix.group }}-${{ matrix.shard }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - group: unit
+          shard: 0
+          total: 1
+        - group: integration
+          shard: 0
+          total: 1
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    - name: Install Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ env.RUBY_VERSION }}
+    - name: Bundle install
+      run: bundle install --jobs 4 --retry 3
+    - name: Add SimpleCov through Gemfile.audit (real Gemfile and lockfile untouched; locked versions kept)
+      env:
+        BUNDLE_FROZEN: 'false'
+        BUNDLE_DEPLOYMENT: 'false'
+      run: |
+        [ -f Gemfile.lock ] && cp Gemfile.lock Gemfile.audit.lock || true
+        BUNDLE_GEMFILE=Gemfile.audit bundle install --jobs 4 --retry 3
+        BUNDLE_GEMFILE=Gemfile.audit bundle exec ruby -e 'require "simplecov"; puts "simplecov #{SimpleCov::VERSION} ready"'
+    - name: Select spec files for this shard
+      run: |
+        if [ "${{ matrix.group }}" = "integration" ]; then find spec -name '*_spec.rb' | grep -E '/(controllers|requests|routing|views|mailers|integration|features|system)/' || true; else find spec -name '*_spec.rb' | grep -v -E '/(controllers|requests|routing|views|mailers|integration|features|system)/' || true; fi | sort | awk -v n=${{ matrix.total }} -v i=${{ matrix.shard }} 'NR % n == i' > shard_files.txt
+        echo "$(wc -l < shard_files.txt) spec files in shard ${{ matrix.group }}-${{ matrix.shard }}"
+        if [ ! -s shard_files.txt ]; then echo 'no spec files for this shard'; fi
+    - name: Run RSpec with SimpleCov
+      env:
+        SIMPLECOV_COMMAND_NAME: ${{ matrix.group }}-${{ matrix.shard }}
+        BUNDLE_GEMFILE: Gemfile.audit
+      run: |
+        mkdir -p audit
+        if [ -s shard_files.txt ]; then bundle exec ruby script/test_audit/rspec_with_coverage.rb --format progress --format json --out audit/rspec-${{ matrix.group }}-${{ matrix.shard }}.json $(tr '\n' ' ' < shard_files.txt); else echo '{"examples":[],"summary":{"example_count":0,"failure_count":0,"pending_count":0}}' > audit/rspec-${{ matrix.group }}-${{ matrix.shard }}.json; fi
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: resultset-${{ matrix.group }}-${{ matrix.shard }}
+        path: coverage/.resultset.json
+        include-hidden-files: true
+        retention-days: 14
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: audit-rspec-${{ matrix.group }}-${{ matrix.shard }}
+        path: audit/
+        retention-days: 14
+  collate:
+    name: Merge coverage and summarize
+    needs:
+    - inventory
+    - rspec
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    - name: Install Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ env.RUBY_VERSION }}
+    - name: Add SimpleCov through Gemfile.audit (real Gemfile and lockfile untouched; locked versions kept)
+      env:
+        BUNDLE_FROZEN: 'false'
+        BUNDLE_DEPLOYMENT: 'false'
+      run: |
+        [ -f Gemfile.lock ] && cp Gemfile.lock Gemfile.audit.lock || true
+        BUNDLE_GEMFILE=Gemfile.audit bundle install --jobs 4 --retry 3
+        BUNDLE_GEMFILE=Gemfile.audit bundle exec ruby -e 'require "simplecov"; puts "simplecov #{SimpleCov::VERSION} ready"'
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: resultset-*
+        path: resultsets
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: audit-*
+        path: audit-parts
+        merge-multiple: true
+    - name: Merge coverage per layer
+      env:
+        BUNDLE_GEMFILE: Gemfile.audit
+      run: |
+        ls -R resultsets | head -40
+        for g in unit integration all; do
+          case $g in
+            all) glob='resultsets/*/.resultset.json' ;;
+            *)   glob="resultsets/resultset-$g-*/.resultset.json" ;;
+          esac
+          ls $glob >/dev/null 2>&1 || { echo "no resultsets for $g"; continue; }
+          bundle exec ruby script/test_audit/collate.rb "$g" "$glob" || echo "::warning::collate failed for $g"
+        done
+    - name: Build summary
+      shell: bash
+      run: |
+        python3 script/test_audit/summarize.py audit-parts coverage-merged | tee audit-summary.md
+        cat audit-summary.md >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: test-audit-report
+        path: |
+          coverage-merged/
+          audit-summary.md
+          audit-summary.json
+          audit-parts/
+        retention-days: 90
