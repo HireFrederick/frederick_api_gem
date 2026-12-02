@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  RUBY_VERSION: 3.3.10
+  RUBY_VERSION: 3.3.13
   DOCKER: true
   RAILS_ENV: test
 
@@ -23,7 +23,7 @@ jobs:
   # RSpec tests
   rspec-tests:
     name: "RSpec Tests"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04  # Ruby 3.3.10 is not built for ubuntu-26.04 (ubuntu-latest)
 
     steps:
       - name: Checkout code
@@ -41,7 +41,7 @@ jobs:
   # Rubocop linting
   lint:
     name: "Lint"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04  # Ruby 3.3.10 is not built for ubuntu-26.04 (ubuntu-latest)
 
     steps:
       - name: Checkout code
