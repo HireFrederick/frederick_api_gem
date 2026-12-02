@@ -113,4 +113,45 @@ describe FrederickAPI::V2::Helpers::BackgroundableParser do
       end
     end
   end
+
+  describe '.parse, by record type' do
+    let(:status) { 202 }
+    let(:headers) { { content_type: 'application/vnd.api+json', retry_after: '3' } }
+    let(:result) { described_class.parse(backgroundable_resource_klass, response) }
+
+    before do
+      allow(response).to receive_messages(status: status, headers: headers, body: body, env: {})
+    end
+
+    def record(type, id)
+      { 'type' => type, 'id' => id, 'attributes' => {} }
+    end
+
+    context 'when the first record is a background job' do
+      let(:body) { { 'data' => [record('background_jobs', 'job-1'), record('background_jobs', 'job-2')] } }
+
+      it 'keeps the headers and status of the response on the first job only' do
+        expect(result.map(&:class)).to eq [FrederickAPI::V2::BackgroundJob, FrederickAPI::V2::BackgroundJob]
+        expect(result.first.response).to eq(headers: headers, status: 202)
+        expect(result.last.response).to be_nil
+      end
+    end
+
+    context 'when only a later record is a background job' do
+      let(:body) { { 'data' => [record('backgrounds', 'one'), record('background_jobs', 'job-2')] } }
+
+      it 'parses the records with the requested class' do
+        expect(result.map(&:class)).to eq [FrederickAPI::V2::Background, FrederickAPI::V2::Background]
+      end
+    end
+
+    context 'when there are no records' do
+      let(:body) { { 'data' => [] } }
+
+      it 'returns an empty result set' do
+        expect(result).to be_an_instance_of(JsonApiClient::ResultSet)
+        expect(result).to be_empty
+      end
+    end
+  end
 end
