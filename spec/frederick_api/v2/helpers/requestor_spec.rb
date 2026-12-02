@@ -419,4 +419,59 @@ describe FrederickAPI::V2::Helpers::Requestor do
       end
     end
   end
+
+  describe 'constants' do
+    it 'are frozen' do
+      expect(described_class::JSON_API_CLIENT_PASSTHROUGH_ERRORS).to be_frozen
+      expect(described_class::GET_VIA_POST_PATHS).to be_frozen
+    end
+  end
+
+  describe '#linked, with a repeated query param' do
+    let(:url) { 'http://test.host/v2/locations/loc-1/contacts?filter.tag=first&filter.tag=second' }
+
+    before { allow(requestor).to receive(:request).and_return('resp') }
+
+    it 'posts the first value' do
+      requestor.linked(url)
+
+      expect(requestor).to have_received(:request).with(
+        :post, 'http://test.host/v2/locations/loc-1/contacts',
+        body: { 'filter.tag' => 'first' }.to_json, additional_headers: { 'X-Request-Method' => 'GET' }
+      )
+    end
+  end
+
+  describe 'GET via POST, over HTTP' do
+    let(:url) { 'http://test.host/v2/locations/loc-1/contacts' }
+
+    before do
+      stub_request(:post, url)
+        .to_return(headers: { content_type: 'application/vnd.api+json' },
+                   body: { data: [{ id: 'c1', type: 'contacts', attributes: { name: 'Circuit' } }] }.to_json)
+    end
+
+    it 'sends the query as a JSON body with the X-Request-Method and API key headers' do
+      contacts = FrederickAPI::V2::Contact.where(location_id: 'loc-1', name: 'Circuit').to_a
+
+      expect(contacts.map(&:name)).to eq ['Circuit']
+      expect(
+        a_request(:post, url).with(
+          body: { 'filter.name' => 'Circuit' }.to_json,
+          headers: { 'X-Request-Method' => 'GET', 'X-Api-Key' => '1234-5678-8765-4321' }
+        )
+      ).to have_been_made.once
+    end
+  end
+
+  describe '-handle_background, with a status read from a response' do
+    let(:job) { instance_double(FrederickAPI::V2::BackgroundJob, status: +'complete') }
+    let(:result) { JsonApiClient::ResultSet.new([job]) }
+
+    before { allow(job).to receive(:is_a?).with(FrederickAPI::V2::BackgroundJob).and_return(true) }
+
+    it 'returns a complete job whatever string object holds the status' do
+      expect(requestor.send(:handle_background, result)).to be(result)
+    end
+  end
 end
