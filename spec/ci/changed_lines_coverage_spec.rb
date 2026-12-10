@@ -117,17 +117,45 @@ RSpec.describe ChangedLinesCoverage do
       expect(run_check('lib/tasks/schedulers.rake' => [11])[:uncovered]).to be_empty
     end
 
-    it 'ignores files outside lib/ and notes measured-looking files with no data' do
-      result = run_check('config/initializers/x.rb' => [1], 'app/models/x.rb' => [1], 'lib/a.rb' => [1])
-      expect(result[:unmeasured]).to eq ['lib/a.rb']
+    it 'ignores files outside lib/' do
+      result = run_check('config/initializers/x.rb' => [1], 'app/models/x.rb' => [1])
+      expect(described_class.failed?(result)).to be false
       expect(result[:checked]).to eq 0
+    end
+
+    it 'rejects the coverage as incomplete when a changed in-scope file has no data' do
+      expect { run_check('lib/a.rb' => [1], 'lib/tasks/schedulers.rake' => [1]) }
+        .to raise_error(ArgumentError, 'coverage has no data for changed file(s): lib/a.rb')
+    end
+  end
+
+  describe '.ref!' do
+    it 'accepts a commit SHA and HEAD-relative refs' do
+      %w[HEAD HEAD^1 HEAD~2 HEAD^ 9f250a6 9f250a645efa10345dd39d2054248fc93d3702df].each do |ref|
+        expect(described_class.ref!(ref)).to eq ref
+      end
+    end
+
+    it 'rejects anything git could read as an option, and any other ref' do
+      ['--output=/tmp/x', '-p', '--upload-pack=touch x', 'origin/master', 'HEAD; ls', "HEAD\n-p", '', nil].each do |ref|
+        expect { described_class.ref!(ref) }.to raise_error(ArgumentError, /not a commit SHA or HEAD ref/)
+      end
+    end
+  end
+
+  describe '.main' do
+    it 'exits 2 without calling git when a ref is not a SHA or HEAD ref' do
+      allow(described_class).to receive(:git)
+      expect { expect(described_class.main(['--base', '--output=/tmp/x', 'r.json'])).to eq 2 }
+        .to output(/not a commit SHA or HEAD ref/).to_stderr
+      expect(described_class).not_to have_received(:git)
     end
   end
 
   describe '.report' do
     it 'names each uncovered line with its code' do
       result = { uncovered: { 'lib/tasks/s.rake' => [[3, '  Ping.call'], [4, '  Pong.call']] },
-                 no_reason: {}, ignored: {}, unmeasured: [], checked: 3 }
+                 no_reason: {}, ignored: {}, checked: 3 }
       text = described_class.report(result)
       expect(text).to include('**2 of 3 changed executable lines are not run by any test.**')
       expect(text).to include("**`lib/tasks/s.rake`** line 3-4\n\n```ruby\n    3    Ping.call\n    4    Pong.call\n```")

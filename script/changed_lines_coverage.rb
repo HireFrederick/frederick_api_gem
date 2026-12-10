@@ -34,6 +34,9 @@ require 'optparse'
 # The check itself; see the comment above. Functions only, so the spec can call each step.
 module ChangedLinesCoverage
   INCLUDE = %r{\Alib/.+\.(rb|rake)\z}
+  # The only refs passed to git: a commit SHA, or HEAD with ^/~ steps (HEAD^1).
+  # Nothing that starts with `-` gets through, so no ref can become a git option.
+  REF = /\A(?:HEAD(?:[\^~]\d*)*|\h{7,64})\z/
   NOCOV = /\A\s*#\s*:nocov:(.*)\z/
   MAX_ANNOTATIONS = 50
 
@@ -136,17 +139,23 @@ module ChangedLinesCoverage
   end
 
   def check(changed:, coverage:, read_source:)
-    result = { uncovered: {}, no_reason: {}, ignored: {}, unmeasured: [], checked: 0 }
-    changed.each do |file, numbers|
-      next unless file.match?(INCLUDE)
+    in_scope = changed.select { |file, _| file.match?(INCLUDE) }
+    assert_covers!(coverage, in_scope.keys)
 
-      lines = lines_for(coverage, file)
-      next result[:unmeasured] << file if lines.nil?
-
-      check_file(result, file, numbers, lines, read_source.call(file).lines(chomp: true))
+    result = { uncovered: {}, no_reason: {}, ignored: {}, checked: 0 }
+    in_scope.each do |file, numbers|
+      check_file(result, file, numbers, lines_for(coverage, file), read_source.call(file).lines(chomp: true))
     end
     %i[ignored no_reason].each { |k| result[k].transform_values! { |entries| entries.uniq.sort } }
     result
+  end
+
+  # .simplecov's track_files puts every lib/ file in the resultset, so a changed
+  # file missing from it means the coverage is incomplete: refuse it rather than
+  # pass the file unchecked.
+  def assert_covers!(coverage, files)
+    missing = files.select { |file| lines_for(coverage, file).nil? }
+    raise ArgumentError, "coverage has no data for changed file(s): #{missing.join(', ')}" if missing.any?
   end
 
   def check_file(result, file, numbers, lines, source)
@@ -201,10 +210,6 @@ module ChangedLinesCoverage
     result[:uncovered].each { |file, entries| out << code_block(file, entries) }
     section(out, '### Changed lines in a `# :nocov:` block without a reason', result[:no_reason])
     section(out, '### Changed lines excluded by `# :nocov:`: reviewer, check the reason', result[:ignored])
-    if result[:unmeasured].any?
-      out << "### Changed files with no coverage data (not checked)\n"
-      out << "#{result[:unmeasured].map { |f| "- `#{f}`" }.join("\n")}\n"
-    end
     out.join("\n")
   end
 
@@ -251,6 +256,13 @@ module ChangedLinesCoverage
     end
   end
 
+  # The ref itself, or ArgumentError when it is not a SHA or HEAD-relative ref.
+  def ref!(ref)
+    raise ArgumentError, "not a commit SHA or HEAD ref: #{ref.inspect}" unless ref.to_s.match?(REF)
+
+    ref
+  end
+
   def git(*args)
     out, err, status = Open3.capture3('git', *args)
     raise "git #{args.join(' ')} failed: #{err}" unless status.success?
@@ -282,6 +294,8 @@ module ChangedLinesCoverage
   end
 
   def run(base, head, resultsets)
+    ref!(base)
+    ref!(head)
     diff = git('diff', '-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-M',
                '--diff-filter=d', base, head, '--', 'lib')
     check(

@@ -24,6 +24,9 @@ jobs:
   rspec-tests:
     name: "RSpec Tests"
     runs-on: ubuntu-22.04  # Ruby 3.3.10 is not built for ubuntu-26.04 (ubuntu-latest)
+    outputs:
+      # success, failure (SimpleCov could not be added; the specs ran without it) or skipped (not a pull request)
+      simplecov: ${{ steps.simplecov.outcome }}
 
     steps:
       - name: Checkout code
@@ -104,18 +107,28 @@ jobs:
 
       - name: Download coverage of the rspec-tests job
         uses: actions/download-artifact@v4
-        continue-on-error: true
+        continue-on-error: true # a failed download leaves no file, which the next step fails on
         with:
           name: coverage-resultset
           path: coverage-in
 
       - name: Check the changed lines
+        env:
+          SIMPLECOV_SETUP: ${{ needs.rspec-tests.outputs.simplecov }}
         run: |
-          if [ ! -f coverage-in/.resultset.json ]; then
-            msg="Not checked: the rspec-tests job produced no coverage (SimpleCov could not be added)."
-            echo "::warning title=Changed-lines coverage::$msg"
+          if [ ! -s coverage-in/.resultset.json ]; then
+            # Warn and pass only when the rspec-tests job could not add SimpleCov. Coverage it
+            # set up that is missing, empty or not downloadable fails the check.
+            if [ "$SIMPLECOV_SETUP" = failure ]; then
+              msg="Not checked: SimpleCov could not be added in the rspec-tests job, so it produced no coverage."
+              echo "::warning title=Changed-lines coverage::$msg"
+              printf '## Changed-lines coverage\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            msg="The rspec-tests job set up SimpleCov, but its coverage is missing, empty or could not be downloaded."
+            echo "::error title=Changed-lines coverage::$msg"
             printf '## Changed-lines coverage\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            exit 1
           fi
           set +e
           ruby script/changed_lines_coverage.rb coverage-in/.resultset.json > report.md
