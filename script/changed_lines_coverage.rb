@@ -31,6 +31,7 @@
 require 'json'
 require 'open3'
 require 'optparse'
+require 'ripper'
 
 # The check itself; see the comment above. Functions only, so the spec can call each step.
 module ChangedLinesCoverage
@@ -137,9 +138,20 @@ module ChangedLinesCoverage
   # A block never closed would exclude the rest of the file, so it counts as a
   # block without a reason and its changed lines fail.
   def nocov(source_lines)
-    block_of, openers, unclosed = nocov_blocks(source_lines)
+    block_of, openers, unclosed = nocov_blocks(comments_only(source_lines))
     openers[unclosed] = ['', nil] if unclosed
     [block_of, openers]
+  end
+
+  # The source with every line that only looks like a comment (text in a string
+  # or heredoc that starts with `#`) blanked, so the marker and reason rules see
+  # real Ruby comments only.
+  def comments_only(source_lines)
+    tokens = Ripper.lex(source_lines.join("\n"))
+    comments = tokens.filter_map { |(line, _col), type| line if type == :on_comment }.to_set
+    source_lines.each_with_index.map do |text, i|
+      text.match?(/\A\s*#/) && !comments.include?(i + 1) ? '' : text
+    end
   end
 
   # nocov's blocks, plus the opening marker of a block left open at the end of the file.

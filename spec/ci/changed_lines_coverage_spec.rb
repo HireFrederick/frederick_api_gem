@@ -111,13 +111,15 @@ RSpec.describe ChangedLinesCoverage do
         'lib/a.rb' => "class A\nend\n",
         'lib/b.rb' => "# Only runs against the real Mindbody API\n# :nocov:\nRealApi.call\n# :nocov:\n",
         'config/initializers/x.rb' => "X = 1\n",
-        'lib/c.rb' => "# :nocov: opened, never closed\nA.call\nB.call\n"
+        'lib/c.rb' => "# :nocov: opened, never closed\nA.call\nB.call\n",
+        'lib/d.rb' => "TEXT = <<~T\n  # :nocov: inside a heredoc\nT\ndef x\n  A.call\nend\n# :nocov: a real one\n"
       }
     end
     let(:coverage) do
       { '/home/runner/work/gem/lib/tasks/schedulers.rake' => [1, 1, 0, nil, nil, 1, 0, nil, nil, nil, 0, nil, nil],
         '/home/runner/work/gem/lib/b.rb' => [nil, nil, nil, nil],
-        '/home/runner/work/gem/lib/c.rb' => [nil, 0, 0] }
+        '/home/runner/work/gem/lib/c.rb' => [nil, 0, 0],
+        '/home/runner/work/gem/lib/d.rb' => [1, nil, nil, 1, 0, nil, nil] }
     end
 
     def run_check(changed)
@@ -177,6 +179,11 @@ RSpec.describe ChangedLinesCoverage do
       result = run_check('lib/c.rb' => [3])
       expect(described_class.failed?(result)).to be true
       expect(result[:no_reason]).to eq('lib/c.rb' => [[1, '# :nocov: opened, never closed'], [3, 'B.call']])
+    end
+
+    it 'does not take `# :nocov:` text inside a heredoc or string for a marker' do
+      expect(described_class.failed?(run_check('lib/d.rb' => [4]))).to be false
+      expect(run_check('lib/d.rb' => [5])[:uncovered]).to eq('lib/d.rb' => [[5, '  A.call']])
     end
 
     it 'rejects coverage that does not have one entry per line of the file, as when truncated' do
