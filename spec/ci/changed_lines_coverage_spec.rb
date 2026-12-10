@@ -110,12 +110,14 @@ RSpec.describe ChangedLinesCoverage do
         RUBY
         'lib/a.rb' => "class A\nend\n",
         'lib/b.rb' => "# Only runs against the real Mindbody API\n# :nocov:\nRealApi.call\n# :nocov:\n",
-        'config/initializers/x.rb' => "X = 1\n"
+        'config/initializers/x.rb' => "X = 1\n",
+        'lib/c.rb' => "# :nocov: opened, never closed\nA.call\nB.call\n"
       }
     end
     let(:coverage) do
       { '/home/runner/work/gem/lib/tasks/schedulers.rake' => [1, 1, 0, nil, nil, 1, 0, nil, nil, nil, 0, nil, nil],
-        '/home/runner/work/gem/lib/b.rb' => [nil, nil, 0, nil] }
+        '/home/runner/work/gem/lib/b.rb' => [nil, nil, 0, nil],
+        '/home/runner/work/gem/lib/c.rb' => [nil, 0, 0] }
     end
 
     def run_check(changed)
@@ -159,6 +161,12 @@ RSpec.describe ChangedLinesCoverage do
       expect(run_check('lib/tasks/schedulers.rake' => [10, 11, 12])[:no_reason]).to eq reasonless
       expect(run_check('lib/tasks/schedulers.rake' => [11])[:no_reason]).to eq reasonless
       expect(run_check('lib/tasks/schedulers.rake' => [11])[:uncovered]).to be_empty
+    end
+
+    it 'fails the changed lines of a :nocov: block that is never closed instead of excluding the rest of the file' do
+      result = run_check('lib/c.rb' => [3])
+      expect(described_class.failed?(result)).to be true
+      expect(result[:no_reason]).to eq('lib/c.rb' => [[1, '# :nocov: opened, never closed'], [3, 'B.call']])
     end
 
     it 'ignores files outside lib/' do

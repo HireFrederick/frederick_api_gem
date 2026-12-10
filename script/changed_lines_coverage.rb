@@ -20,8 +20,8 @@
 # The one escape hatch is reviewed in the diff: lines between two `# :nocov:`
 # markers are not checked, but only when the block gives a reason, on the
 # opening marker (`# :nocov: only runs against the real Mindbody API`) or in a
-# comment on the line just above it. Changed lines in a block without a reason
-# fail. Every changed line a block excludes is listed in the report with its
+# comment on the line just above it. Changed lines in a block without a reason,
+# or in a block never closed, fail. Every changed line a block excludes is listed in the report with its
 # reason, for the reviewer.
 #
 # Writes a Markdown report to stdout and GitHub error annotations to stderr.
@@ -134,7 +134,16 @@ module ChangedLinesCoverage
 
   # { line inside a `# :nocov:` block (markers included) => line of its opening
   # marker } and { opening marker line => [reason, line the reason is on] }.
+  # A block never closed would exclude the rest of the file, so it counts as a
+  # block without a reason and its changed lines fail.
   def nocov(source_lines)
+    block_of, openers, unclosed = nocov_blocks(source_lines)
+    openers[unclosed] = ['', nil] if unclosed
+    [block_of, openers]
+  end
+
+  # nocov's blocks, plus the opening marker of a block left open at the end of the file.
+  def nocov_blocks(source_lines)
     block_of = {}
     openers = {}
     opener = nil
@@ -148,7 +157,7 @@ module ChangedLinesCoverage
         block_of[number] = opener
       end
     end
-    [block_of, openers]
+    [block_of, openers, opener]
   end
 
   # The text after the marker, else a comment on the line above (not another marker).
@@ -232,7 +241,7 @@ module ChangedLinesCoverage
   def report(result)
     out = ["## Changed-lines coverage\n", headline(result)]
     result[:uncovered].each { |file, entries| out << code_block(file, entries) }
-    section(out, '### Changed lines in a `# :nocov:` block without a reason', result[:no_reason])
+    section(out, '### Changed lines in a `# :nocov:` block without a reason or a closing marker', result[:no_reason])
     section(out, '### Changed lines excluded by `# :nocov:`: reviewer, check the reason', result[:ignored])
     out.join("\n")
   end
@@ -275,7 +284,8 @@ module ChangedLinesCoverage
       entries.filter_map do |n, text|
         next unless text.match?(NOCOV)
 
-        "::error file=#{file},line=#{n},title=nocov without a reason::Say why no test can run this block"
+        "::error file=#{file},line=#{n},title=nocov without a reason or closing marker::" \
+          'Say why no test can run this block, and close it with a second marker'
       end
     end
   end
