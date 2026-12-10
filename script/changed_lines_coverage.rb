@@ -209,7 +209,7 @@ module ChangedLinesCoverage
       result[:checked] += 1 if %i[covered uncovered].include?(kind)
       next unless result[kind].is_a?(Hash)
 
-      (result[kind][file] ||= []).concat(with_code(shown_lines(kind, n, opener, openers, lines), source))
+      (result[kind][file] ||= []).concat(with_code(shown_lines(kind, n, opener, openers), source))
     end
   end
 
@@ -219,11 +219,12 @@ module ChangedLinesCoverage
   end
 
   # A changed line in a `# :nocov:` block is shown with the block's opening
-  # marker and the line its reason is on.
-  def shown_lines(kind, number, opener, openers, lines)
+  # marker and the line its reason is on. It is shown whatever its hit count:
+  # SimpleCov records lines in a block as nil when it never loaded the file.
+  def shown_lines(kind, number, opener, openers)
     return [number] if kind == :uncovered
 
-    [openers[opener].last, opener, (number if lines[number - 1])].compact
+    [openers[opener].last, opener, number].compact
   end
 
   # :no_reason, :ignored, :uncovered, :covered or :not_executable

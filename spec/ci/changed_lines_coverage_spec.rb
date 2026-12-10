@@ -116,7 +116,7 @@ RSpec.describe ChangedLinesCoverage do
     end
     let(:coverage) do
       { '/home/runner/work/gem/lib/tasks/schedulers.rake' => [1, 1, 0, nil, nil, 1, 0, nil, nil, nil, 0, nil, nil],
-        '/home/runner/work/gem/lib/b.rb' => [nil, nil, 0, nil],
+        '/home/runner/work/gem/lib/b.rb' => [nil, nil, nil, nil],
         '/home/runner/work/gem/lib/c.rb' => [nil, 0, 0] }
     end
 
@@ -140,25 +140,35 @@ RSpec.describe ChangedLinesCoverage do
       result = run_check('lib/tasks/schedulers.rake' => [5, 6, 7, 8, 9])
       expect(described_class.failed?(result)).to be false
       expect(result[:ignored]['lib/tasks/schedulers.rake'])
-        .to eq [[5, '  # :nocov: talks to the real API'], [6, '  task live: :environment do'], [7, '    LiveApi.call']]
+        .to eq [[5, '  # :nocov: talks to the real API'], [6, '  task live: :environment do'], [7, '    LiveApi.call'],
+                [8, '  end'], [9, '  # :nocov:']]
     end
 
     it 'lists a :nocov: block when the change only adds its markers' do
       result = run_check('lib/tasks/schedulers.rake' => [5, 9])
       expect(described_class.failed?(result)).to be false
-      expect(result[:ignored]['lib/tasks/schedulers.rake']).to eq [[5, '  # :nocov: talks to the real API']]
+      expect(result[:ignored]['lib/tasks/schedulers.rake'])
+        .to eq [[5, '  # :nocov: talks to the real API'], [9, '  # :nocov:']]
     end
 
     it 'accepts the reason in a comment just above the opening marker and shows it' do
       result = run_check('lib/b.rb' => [1, 2, 3, 4])
       expect(described_class.failed?(result)).to be false
       expect(result[:ignored]['lib/b.rb'])
+        .to eq [[1, '# Only runs against the real Mindbody API'], [2, '# :nocov:'], [3, 'RealApi.call'],
+                [4, '# :nocov:']]
+    end
+
+    it 'shows a changed line in a block even when SimpleCov recorded it as nil' do
+      result = run_check('lib/b.rb' => [3])
+      expect(result[:ignored]['lib/b.rb'])
         .to eq [[1, '# Only runs against the real Mindbody API'], [2, '# :nocov:'], [3, 'RealApi.call']]
     end
 
     it 'fails a :nocov: block without a reason, whether the change opens it or edits inside it' do
       reasonless = { 'lib/tasks/schedulers.rake' => [[10, '  # :nocov:'], [11, '  Unexplained.call']] }
-      expect(run_check('lib/tasks/schedulers.rake' => [10, 11, 12])[:no_reason]).to eq reasonless
+      expect(run_check('lib/tasks/schedulers.rake' => [10, 11, 12])[:no_reason])
+        .to eq('lib/tasks/schedulers.rake' => reasonless['lib/tasks/schedulers.rake'] + [[12, '  # :nocov:']])
       expect(run_check('lib/tasks/schedulers.rake' => [11])[:no_reason]).to eq reasonless
       expect(run_check('lib/tasks/schedulers.rake' => [11])[:uncovered]).to be_empty
     end
