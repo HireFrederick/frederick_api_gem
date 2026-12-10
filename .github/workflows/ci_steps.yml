@@ -86,9 +86,10 @@ jobs:
   # Reports on every pull request (no paths filter), so it can be a required
   # check: with no Ruby change in lib/ it passes with nothing to check.
   # The one escape hatch is reviewed in the diff: wrap code no honest test can
-  # run in `# :nocov:` ... `# :nocov:` with the reason on the opening marker or
-  # in a comment just above it. The job summary lists every changed line a
-  # block excludes, with its reason; a block without a reason fails.
+  # run in `# :nocov:` ... `# :nocov:` with the reason on the opening marker itself
+  # (`# :nocov: <why no test can run this>`). The job summary lists every
+  # changed line a block excludes, with its reason; a block without a reason
+  # fails, and so does a changed file whose markers do not pair up.
   # It passes unchecked, with a warning, only when the rspec-tests job could not add
   # SimpleCov; once SimpleCov was added, missing coverage fails it.
   changed-lines-coverage:
@@ -130,7 +131,7 @@ jobs:
             exit 0
           fi
           if [ "$DOWNLOAD" != success ] || [ ! -s coverage-in/.resultset.json ]; then
-            msg="No coverage to check: SimpleCov setup was '$SIMPLECOV', the coverage download was '$DOWNLOAD', and coverage-in/.resultset.json is missing or empty. Re-run the rspec-tests job."
+            msg="No coverage to check: SimpleCov setup was '$SIMPLECOV', the coverage download was '$DOWNLOAD', and coverage-in/.resultset.json is missing or empty. Coverage artifacts are kept 3 days, so re-run all jobs (not only the failed ones) or push again."
             echo "::error title=Changed-lines coverage::$msg"
             printf '## Changed-lines coverage\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
             exit 1
