@@ -49,13 +49,17 @@ jobs:
         id: diff
         # The files the old paths filter listed: Ruby under lib/, and the
         # check's own setup, so a change to it is tested on its PR.
+        # Paths are read NUL-delimited (-z): git then writes them as they are,
+        # never C-quoted, so a name like lib/café.rb still matches.
+        # LC_ALL=C lets `.` match any byte, valid UTF-8 or not.
         run: |
           scope='^(lib/.*\.rb|Gemfile\.mutation|\.github/workflows/mutation-change\.yml|script/mutation_summary\.rb|\.evilution-suppressions\.yml)$'
-          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-          if echo "$changed" | grep -Eq "$scope"; then in_scope=true; else in_scope=false; fi
+          changed="$RUNNER_TEMP/changed-files"
+          git diff --name-only -z --no-renames HEAD^1 HEAD > "$changed"
+          if LC_ALL=C grep -zEq "$scope" "$changed"; then in_scope=true; else in_scope=false; fi
           echo "in_scope=$in_scope" >> "$GITHUB_OUTPUT"
           echo "in scope: $in_scope"
-          echo "$changed" | grep -E "$scope" || true
+          LC_ALL=C grep -zE "$scope" "$changed" | tr '\0' '\n' || true
 
   mutation:
     name: "Mutation testing (changed code)"

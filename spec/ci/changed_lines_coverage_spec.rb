@@ -23,6 +23,28 @@ RSpec.describe ChangedLinesCoverage do
       DIFF
       expect(described_class.parse_diff(diff)).to eq('lib/tasks/schedulers.rake' => [46, 47, 48, 49, 14])
     end
+
+    it 'decodes the paths Git quotes, so a non-ASCII filename stays in scope' do
+      diff = <<~'DIFF'
+        diff --git "a/lib/caf\303\251.rb" "b/lib/caf\303\251.rb"
+        --- "a/lib/caf\303\251.rb"
+        +++ "b/lib/caf\303\251.rb"
+        @@ -1,0 +2 @@
+        +  x = 1
+        +++ "b/lib/tab\there \"q\".rb"
+        @@ -0,0 +1 @@
+      DIFF
+      expect(described_class.parse_diff(diff)).to eq(
+        'lib/café.rb' => [2],
+        "lib/tab\there \"q\".rb" => [1]
+      )
+    end
+
+    it 'drops the tab git puts after a name with a space, quoted or not' do
+      diff = ["+++ b/lib/a b.rb\t", '@@ -0,0 +1 @@',
+              "+++ \"b/lib/caf \\303\\251.rb\"\t", '@@ -0,0 +2 @@'].join("\n")
+      expect(described_class.parse_diff(diff)).to eq('lib/a b.rb' => [1], 'lib/caf é.rb' => [2])
+    end
   end
 
   describe '.merge_lines' do
@@ -130,25 +152,42 @@ RSpec.describe ChangedLinesCoverage do
   end
 
   describe '.ref!' do
-    it 'accepts a commit SHA and HEAD-relative refs' do
-      %w[HEAD HEAD^1 HEAD~2 HEAD^ 9f250a6 9f250a645efa10345dd39d2054248fc93d3702df].each do |ref|
+    it 'accepts a short or full commit SHA and the fixed refs HEAD and HEAD^1' do
+      %w[9f250a6 9f250a645efa10345dd39d2054248fc93d3702df HEAD HEAD^1].each do |ref|
         expect(described_class.ref!(ref)).to eq ref
       end
     end
 
-    it 'rejects anything git could read as an option, and any other ref' do
-      ['--output=/tmp/x', '-p', '--upload-pack=touch x', 'origin/master', 'HEAD; ls', "HEAD\n-p", '', nil].each do |ref|
-        expect { described_class.ref!(ref) }.to raise_error(ArgumentError, /not a commit SHA or HEAD ref/)
-      end
+    it 'refuses anything git could read as an option or another revision expression' do
+      ['--output=/tmp/x', '-p', 'main', 'HEAD~1', 'HEAD^2', '9f250a', "HEAD\n", "HEAD\n--output=/tmp/x", '', nil]
+        .each do |ref|
+          expect { described_class.ref!(ref) }.to raise_error(ArgumentError, /not a commit SHA, HEAD or HEAD\^1/)
+        end
+    end
+  end
+
+  describe '.run' do
+    it 'refuses a bad ref before running git' do
+      allow(described_class).to receive(:git)
+      expect { described_class.run('HEAD^1', '--output=/tmp/x', ['coverage.json']) }.to raise_error(ArgumentError)
+      expect(described_class).not_to have_received(:git)
+    end
+
+    it 'passes the refs to git and ends with -- before any pathspec' do
+      allow(described_class).to receive(:git).and_return("+++ b/lib/a.rb\n@@ -0,0 +1 @@\n", "class A\n")
+      allow(described_class).to receive(:load_coverage).and_return('/w/lib/a.rb' => [1])
+      described_class.run('HEAD^1', 'HEAD', ['coverage.json'])
+      diff_args = ['-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-M',
+                   '--diff-filter=d', 'HEAD^1', 'HEAD', '--', 'lib']
+      expect(described_class).to have_received(:git).with('diff', *diff_args)
+      expect(described_class).to have_received(:git).with('show', 'HEAD:lib/a.rb', '--')
     end
   end
 
   describe '.main' do
-    it 'exits 2 without calling git when a ref is not a SHA or HEAD ref' do
-      allow(described_class).to receive(:git)
-      expect { expect(described_class.main(['--base', '--output=/tmp/x', 'r.json'])).to eq 2 }
-        .to output(/not a commit SHA or HEAD ref/).to_stderr
-      expect(described_class).not_to have_received(:git)
+    it 'exits 2 with an error annotation when --base is not an allowed ref' do
+      expect { expect(described_class.main(['--base', '--output=/tmp/x', 'coverage.json'])).to eq 2 }
+        .to output(/::error title=Changed-lines coverage::ArgumentError: not a commit SHA/).to_stderr
     end
   end
 

@@ -25,7 +25,8 @@ jobs:
     name: "RSpec Tests"
     runs-on: ubuntu-22.04  # Ruby 3.3.10 is not built for ubuntu-26.04 (ubuntu-latest)
     outputs:
-      # success, failure (SimpleCov could not be added; the specs ran without it) or skipped (not a pull request)
+      # success or failure on pull requests: the changed-lines job may skip
+      # its check only when SimpleCov could not be added.
       simplecov: ${{ steps.simplecov.outcome }}
 
     steps:
@@ -43,7 +44,8 @@ jobs:
       # Gemfile.audit overlay (the daily Test audit uses it too): the real
       # Gemfile is untouched and every gem keeps the version setup-ruby
       # resolved. If adding it fails, the specs still run, without coverage, and
-      # the changed-lines job reports that it could not check.
+      # the changed-lines job reports that it could not check. If it was added,
+      # the changed-lines job fails when the coverage does not reach it.
       - name: Add SimpleCov for changed-lines coverage
         id: simplecov
         if: github.event_name == 'pull_request'
@@ -87,6 +89,8 @@ jobs:
   # run in `# :nocov:` ... `# :nocov:` with the reason on the opening marker or
   # in a comment just above it. The job summary lists every changed line a
   # block excludes, with its reason; a block without a reason fails.
+  # It passes unchecked, with a warning, only when the rspec-tests job could not add
+  # SimpleCov; once SimpleCov was added, missing coverage fails it.
   changed-lines-coverage:
     name: "changed-lines coverage"
     needs: rspec-tests
@@ -106,26 +110,27 @@ jobs:
           ruby-version: ${{ env.RUBY_VERSION }}
 
       - name: Download coverage of the rspec-tests job
+        id: download
+        if: needs.rspec-tests.outputs.simplecov == 'success'
         uses: actions/download-artifact@v4
-        continue-on-error: true # a failed download leaves no file, which the next step fails on
+        continue-on-error: true
         with:
           name: coverage-resultset
           path: coverage-in
 
       - name: Check the changed lines
         env:
-          SIMPLECOV_SETUP: ${{ needs.rspec-tests.outputs.simplecov }}
+          SIMPLECOV: ${{ needs.rspec-tests.outputs.simplecov }}
+          DOWNLOAD: ${{ steps.download.outcome }}
         run: |
-          if [ ! -s coverage-in/.resultset.json ]; then
-            # Warn and pass only when the rspec-tests job could not add SimpleCov. Coverage it
-            # set up that is missing, empty or not downloadable fails the check.
-            if [ "$SIMPLECOV_SETUP" = failure ]; then
-              msg="Not checked: SimpleCov could not be added in the rspec-tests job, so it produced no coverage."
-              echo "::warning title=Changed-lines coverage::$msg"
-              printf '## Changed-lines coverage\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            msg="The rspec-tests job set up SimpleCov, but its coverage is missing, empty or could not be downloaded."
+          if [ "$SIMPLECOV" = failure ]; then
+            msg="Not checked: SimpleCov could not be added to the rspec-tests job, so it measured no coverage."
+            echo "::warning title=Changed-lines coverage::$msg"
+            printf '## Changed-lines coverage\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$DOWNLOAD" != success ] || [ ! -s coverage-in/.resultset.json ]; then
+            msg="No coverage to check: SimpleCov setup was '$SIMPLECOV', the coverage download was '$DOWNLOAD', and coverage-in/.resultset.json is missing or empty. Re-run the rspec-tests job."
             echo "::error title=Changed-lines coverage::$msg"
             printf '## Changed-lines coverage\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
             exit 1

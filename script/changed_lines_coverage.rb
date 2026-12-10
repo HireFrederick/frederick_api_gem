@@ -11,6 +11,7 @@
 #   --base     what the change is compared with (default HEAD^1: on a pull_request
 #              run HEAD is the merge commit and its first parent is the target branch)
 #   --head     the code that was measured (default HEAD)
+#   Both refs must be a commit SHA, HEAD or HEAD^1; anything else is refused.
 #
 # Counts .rb and .rake files under lib/ (a gem has no app/). A line counts as
 # covered when the suite ran it at least once; lines Ruby cannot execute
@@ -33,12 +34,12 @@ require 'optparse'
 
 # The check itself; see the comment above. Functions only, so the spec can call each step.
 module ChangedLinesCoverage
-  INCLUDE = %r{\Alib/.+\.(rb|rake)\z}
-  # The only refs passed to git: a commit SHA, or HEAD with ^/~ steps (HEAD^1).
-  # Nothing that starts with `-` gets through, so no ref can become a git option.
-  REF = /\A(?:HEAD(?:[\^~]\d*)*|\h{7,64})\z/
+  INCLUDE = %r{\Alib/.+\.(rb|rake)\z}m
   NOCOV = /\A\s*#\s*:nocov:(.*)\z/
   MAX_ANNOTATIONS = 50
+  # The only refs handed to git: a commit SHA or the fixed defaults. Nothing
+  # that starts with `-` matches, so a ref can never be read as a git option.
+  REF = /\A(?:\h{7,64}|HEAD(?:\^1)?)\z/
 
   module_function
 
@@ -57,9 +58,27 @@ module ChangedLinesCoverage
   end
 
   # The path a `+++ b/path` line names; nil for a removed file (`+++ /dev/null`).
+  # git ends the header with a tab when the name has a space.
   def new_path(line)
-    path = line.chomp.delete_prefix('+++ ')
+    path = unquote_path(line.chomp.delete_prefix('+++ ').delete_suffix("\t"))
     path.start_with?('b/') ? path.delete_prefix('b/') : nil
+  end
+
+  GIT_ESCAPES = {
+    'a' => "\a", 'b' => "\b", 't' => "\t", 'n' => "\n", 'v' => "\v",
+    'f' => "\f", 'r' => "\r", '"' => '"', '\\' => '\\'
+  }.freeze
+
+  # Git C-quotes a path holding non-ASCII or special characters
+  # ("b/lib/caf\303\251.rb"); decode it back to the real path.
+  def unquote_path(path)
+    return path unless path.start_with?('"') && path.end_with?('"') && path.size >= 2
+
+    decoded = path[1...-1].b.gsub(/\\([0-7]{3}|.)/) do
+      escape = Regexp.last_match(1)
+      escape.size == 3 ? escape.to_i(8).chr : GIT_ESCAPES.fetch(escape, escape).b
+    end
+    decoded.force_encoding(Encoding::UTF_8)
   end
 
   # The new-side line numbers of a `@@ -a,b +c,d @@` hunk header; nil for any other line.
@@ -256,13 +275,14 @@ module ChangedLinesCoverage
     end
   end
 
-  # The ref itself, or ArgumentError when it is not a SHA or HEAD-relative ref.
   def ref!(ref)
-    raise ArgumentError, "not a commit SHA or HEAD ref: #{ref.inspect}" unless ref.to_s.match?(REF)
+    raise ArgumentError, "not a commit SHA, HEAD or HEAD^1: #{ref.inspect}" unless ref.is_a?(String) && ref.match?(REF)
 
     ref
   end
 
+  # Argument-vector form: no shell sees these arguments. Callers pass refs
+  # through ref! and end the arguments with `--` before any pathspec.
   def git(*args)
     out, err, status = Open3.capture3('git', *args)
     raise "git #{args.join(' ')} failed: #{err}" unless status.success?
@@ -301,7 +321,7 @@ module ChangedLinesCoverage
     check(
       changed: parse_diff(diff),
       coverage: load_coverage(resultsets).tap { |c| assert_measured!(c) },
-      read_source: ->(file) { git('show', "#{head}:#{file}") }
+      read_source: ->(file) { git('show', "#{head}:#{file}", '--') }
     )
   end
 end
