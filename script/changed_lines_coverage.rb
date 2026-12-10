@@ -175,7 +175,8 @@ module ChangedLinesCoverage
 
     result = { uncovered: {}, no_reason: {}, ignored: {}, checked: 0 }
     in_scope.each do |file, numbers|
-      check_file(result, file, numbers, lines_for(coverage, file), read_source.call(file).lines(chomp: true))
+      source = read_source.call(file).lines(chomp: true)
+      check_file(result, file, numbers, matching_lines!(coverage, file, source), source)
     end
     %i[ignored no_reason].each { |k| result[k].transform_values! { |entries| entries.uniq.sort } }
     result
@@ -187,6 +188,17 @@ module ChangedLinesCoverage
   def assert_covers!(coverage, files)
     missing = files.select { |file| lines_for(coverage, file).nil? }
     raise ArgumentError, "coverage has no data for changed file(s): #{missing.join(', ')}" if missing.any?
+  end
+
+  # The file's coverage, which has one entry per source line. Coverage that is
+  # truncated, or measured on another version of the file, would misplace lines
+  # (a missing entry reads as not executable), so it is refused.
+  def matching_lines!(coverage, file, source)
+    lines = lines_for(coverage, file)
+    return lines if lines.size == source.size
+
+    raise ArgumentError, "coverage of #{file} has #{lines.size} lines, the file has #{source.size}: " \
+                         'is it from another commit?'
   end
 
   def check_file(result, file, numbers, lines, source)

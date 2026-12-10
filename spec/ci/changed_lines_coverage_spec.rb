@@ -169,6 +169,12 @@ RSpec.describe ChangedLinesCoverage do
       expect(result[:no_reason]).to eq('lib/c.rb' => [[1, '# :nocov: opened, never closed'], [3, 'B.call']])
     end
 
+    it 'rejects coverage that does not have one entry per line of the file, as when truncated' do
+      coverage['/home/runner/work/gem/lib/b.rb'] = []
+      expect { run_check('lib/b.rb' => [3]) }
+        .to raise_error(ArgumentError, 'coverage of lib/b.rb has 0 lines, the file has 4: is it from another commit?')
+    end
+
     it 'ignores files outside lib/' do
       result = run_check('config/initializers/x.rb' => [1], 'app/models/x.rb' => [1])
       expect(described_class.failed?(result)).to be false
