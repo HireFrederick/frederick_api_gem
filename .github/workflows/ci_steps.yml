@@ -35,8 +35,94 @@ jobs:
           ruby-version: ${{ env.RUBY_VERSION }}
           bundler-cache: true
 
+      # Changed-lines coverage (job below) reads the coverage of this test run,
+      # so pull requests do not run the suite twice. SimpleCov comes from the
+      # Gemfile.audit overlay (the daily Test audit uses it too): the real
+      # Gemfile is untouched and every gem keeps the version setup-ruby
+      # resolved. If adding it fails, the specs still run, without coverage, and
+      # the changed-lines job reports that it could not check.
+      - name: Add SimpleCov for changed-lines coverage
+        id: simplecov
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BUNDLE_FROZEN: 'false'
+          BUNDLE_DEPLOYMENT: 'false'
+        run: |
+          # No committed Gemfile.lock: setup-ruby generated one; keep its versions.
+          [ -f Gemfile.lock ] && cp Gemfile.lock Gemfile.audit.lock || true
+          BUNDLE_GEMFILE=Gemfile.audit bundle install --jobs 4 --retry 3
+
       - name: Run RSpec tests
-        run: bundle exec rspec
+        env:
+          WITH_COVERAGE: ${{ steps.simplecov.outcome == 'success' }}
+        run: |
+          if [ "$WITH_COVERAGE" = true ]; then
+            # SimpleCov has to start before the gem loads; .simplecov sets what is measured.
+            # `spec` is needed: run through a wrapper, rspec only defaults to spec/ when $0 is rspec.
+            BUNDLE_GEMFILE=Gemfile.audit bundle exec ruby script/test_audit/rspec_with_coverage.rb spec
+          else
+            bundle exec rspec
+          fi
+
+      - name: Upload coverage for changed-lines coverage
+        if: steps.simplecov.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-resultset
+          path: coverage/.resultset.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Fails a pull request when a line it adds or changes in lib/ (.rb and
+  # .rake) never runs in the test suite. Covers what mutation testing does not
+  # reach: class-level code, rake task bodies, code outside methods.
+  # Reports on every pull request (no paths filter), so it can be a required
+  # check: with no Ruby change in lib/ it passes with nothing to check.
+  # The one escape hatch is reviewed in the diff: wrap code no honest test can
+  # run in `# :nocov:` ... `# :nocov:` with the reason on the opening marker or
+  # in a comment just above it. The job summary lists every changed line a
+  # block excludes, with its reason; a block without a reason fails.
+  changed-lines-coverage:
+    name: "changed-lines coverage"
+    needs: rspec-tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # HEAD is the pull request merge commit; HEAD^1 is the target branch it merges into
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - name: Download coverage of the rspec-tests job
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: coverage-resultset
+          path: coverage-in
+
+      - name: Check the changed lines
+        run: |
+          if [ ! -f coverage-in/.resultset.json ]; then
+            msg="Not checked: the rspec-tests job produced no coverage (SimpleCov could not be added)."
+            echo "::warning title=Changed-lines coverage::$msg"
+            printf '## Changed-lines coverage\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          set +e
+          ruby script/changed_lines_coverage.rb coverage-in/.resultset.json > report.md
+          code=$?
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
 
   # Rubocop linting
   lint:
