@@ -282,10 +282,18 @@ module ChangedLinesCoverage
     (uncovered_annotations(result[:uncovered]) + no_reason_annotations(result[:no_reason])).first(MAX_ANNOTATIONS)
   end
 
+  # A workflow-command property value: `,` and `:` end it and a newline ends the
+  # command, so escape them (and `%`, the escape character) the way @actions/core does.
+  PROPERTY_ESCAPES = { '%' => '%25', "\r" => '%0D', "\n" => '%0A', ':' => '%3A', ',' => '%2C' }.freeze
+
+  def escape_property(value)
+    value.to_s.gsub(/[%\r\n:,]/, PROPERTY_ESCAPES)
+  end
+
   def uncovered_annotations(uncovered)
     uncovered.flat_map do |file, entries|
       entries.map(&:first).slice_when { |a, b| b != a + 1 }.map do |r|
-        "::error file=#{file},line=#{r.first},endLine=#{r.last},title=Not covered by tests::" \
+        "::error file=#{escape_property(file)},line=#{r.first},endLine=#{r.last},title=Not covered by tests::" \
           "Changed line#{'s' if r.size > 1} #{r.first}#{"-#{r.last}" if r.size > 1} never ran in the test suite"
       end
     end
@@ -296,7 +304,7 @@ module ChangedLinesCoverage
       entries.filter_map do |n, text|
         next unless text.match?(NOCOV)
 
-        "::error file=#{file},line=#{n},title=nocov without a reason or closing marker::" \
+        "::error file=#{escape_property(file)},line=#{n},title=nocov without a reason or closing marker::" \
           'Say why no test can run this block, and close it with a second marker'
       end
     end

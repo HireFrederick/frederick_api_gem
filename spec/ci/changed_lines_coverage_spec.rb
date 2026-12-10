@@ -239,4 +239,14 @@ RSpec.describe ChangedLinesCoverage do
                 'Changed lines 3-4 never ran in the test suite']
     end
   end
+
+  describe '.annotations' do
+    it 'escapes a file name that holds workflow-command special characters' do
+      file = "lib/a,b:c%d\ne.rb"
+      result = { uncovered: { file => [[2, 'x']] }, no_reason: { file => [[5, '# :nocov:']] },
+                 ignored: {}, checked: 1 }
+      expect(described_class.annotations(result).map { |a| a[/\A::error file=([^,]*),/, 1] })
+        .to eq ['lib/a%2Cb%3Ac%25d%0Ae.rb'] * 2
+    end
+  end
 end
