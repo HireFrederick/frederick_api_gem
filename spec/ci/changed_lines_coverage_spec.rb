@@ -1,65 +1,68 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
 require 'tmpdir'
 require_relative '../../script/changed_lines_coverage'
 
 RSpec.describe ChangedLinesCoverage do
-  describe '.parse_diff' do
-    it 'lists the added and changed lines per file and skips deletions and removed files' do
+  describe '.changed_files' do
+    it 'reads NUL-delimited name-status, with both paths of a rename' do
+      status = "M\0lib/a b.rb\0R087\0lib/old.rb\0lib/new.rb\0A\0lib/caf\u00e9.rb\0"
+      expect(described_class.changed_files(status))
+        .to eq [['lib/a b.rb', 'lib/a b.rb'], ['lib/old.rb', 'lib/new.rb'], %w[lib/café.rb lib/café.rb]]
+    end
+  end
+
+  describe '.hunk_lines' do
+    it 'reads only the hunk headers, never a line that looks like a file header' do
       diff = <<~DIFF
         diff --git a/lib/tasks/schedulers.rake b/lib/tasks/schedulers.rake
         --- a/lib/tasks/schedulers.rake
         +++ b/lib/tasks/schedulers.rake
         @@ -45,0 +46,4 @@ namespace :schedulers do
-        +  task ping: :environment do
+        +++ b/lib/not_a_file.rb
         @@ -10 +14 @@ def x
         +  changed
         @@ -20,2 +23,0 @@ def y
-        diff --git a/lib/gone.rb b/lib/gone.rb
-        --- a/lib/gone.rb
-        +++ /dev/null
-        @@ -1,3 +0,0 @@
       DIFF
-      expect(described_class.parse_diff(diff)).to eq('lib/tasks/schedulers.rake' => [46, 47, 48, 49, 14])
+      expect(described_class.hunk_lines(diff)).to eq [46, 47, 48, 49, 14]
+    end
+  end
+
+  describe '.changed_lines' do
+    # A real repository, so the names and the diff text come from git itself.
+    def commit(files, delete: [])
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, text)
+      end
+      delete.each { |path| File.delete(path) }
+      described_class.git('add', '-A', '--', '.')
+      described_class.git('-c', 'user.name=spec', '-c', 'user.email=spec@example.com', '-c', 'commit.gpgsign=false',
+                          'commit', '-q', '--no-verify', '-m', 'change')
     end
 
-    it 'decodes the paths Git quotes, so a non-ASCII filename stays in scope' do
-      diff = <<~'DIFF'
-        diff --git "a/lib/caf\303\251.rb" "b/lib/caf\303\251.rb"
-        --- "a/lib/caf\303\251.rb"
-        +++ "b/lib/caf\303\251.rb"
-        @@ -1,0 +2 @@
-        +  x = 1
-        diff --git "a/lib/tab\there \"q\".rb" "b/lib/tab\there \"q\".rb"
-        +++ "b/lib/tab\there \"q\".rb"
-        @@ -0,0 +1 @@
-      DIFF
-      expect(described_class.parse_diff(diff)).to eq(
-        'lib/café.rb' => [2],
-        "lib/tab\there \"q\".rb" => [1]
-      )
-    end
+    it 'lists the changed lines of every changed file under lib/, whatever its name' do
+      ten = (1..10).map { |n| "line_#{n} = #{n}\n" }.join
+      renamed = ten.sub('line_5 = 5', 'line_5 = 50')
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) do
+          described_class.git('init', '-q', '.')
+          commit({ 'lib/a b.rb' => "a = 1\nb = 2\n", 'lib/café.rb' => "x = 1\n",
+                   'lib/plus.rb' => "1\n2\n3\n4\n", 'lib/old_name.rb' => ten, 'lib/gx.rb' => "1\n2\n3\n",
+                   'lib/gone.rb' => "gone = 1\n", 'config/x.rb' => "x = 1\n" })
+          commit({ 'lib/a b.rb' => "a = 1\nb = 3\n", 'lib/café.rb' => "x = 1\ny = 2\n",
+                   'lib/plus.rb' => "1\n++ two\n3\nfour\n", 'lib/new_name.rb' => renamed,
+                   'lib/g*.rb' => "g = 1\n", 'lib/gx.rb' => "1\n2\nthree\n", 'config/x.rb' => "x = 2\n" },
+                 delete: ['lib/old_name.rb', 'lib/gone.rb'])
 
-    it 'drops the tab git puts after a name with a space, quoted or not' do
-      diff = ['diff --git a/lib/a b.rb b/lib/a b.rb', "+++ b/lib/a b.rb\t", '@@ -0,0 +1 @@',
-              'diff --git "a/lib/caf \\303\\251.rb" "b/lib/caf \\303\\251.rb"',
-              "+++ \"b/lib/caf \\303\\251.rb\"\t", '@@ -0,0 +2 @@'].join("\n")
-      expect(described_class.parse_diff(diff)).to eq('lib/a b.rb' => [1], 'lib/caf é.rb' => [2])
-    end
-
-    it 'keeps reading a file when an added line starts with ++ (it shows as +++ inside the hunk)' do
-      diff = <<~DIFF
-        diff --git a/lib/a.rb b/lib/a.rb
-        --- a/lib/a.rb
-        +++ b/lib/a.rb
-        @@ -1,0 +2,2 @@
-        +++ not a header
-        +x
-        @@ -5,0 +8 @@
-        +y
-      DIFF
-      expect(described_class.parse_diff(diff)).to eq('lib/a.rb' => [2, 3, 8])
+          expect(described_class.changed_lines('HEAD^1', 'HEAD')).to eq(
+            'lib/a b.rb' => [2], 'lib/café.rb' => [2], 'lib/plus.rb' => [2, 4],
+            'lib/new_name.rb' => [5], 'lib/g*.rb' => [1], 'lib/gx.rb' => [3]
+          )
+        end
+      end
     end
   end
 
@@ -175,10 +178,11 @@ RSpec.describe ChangedLinesCoverage do
       expect(run_check('lib/tasks/schedulers.rake' => [11])[:uncovered]).to be_empty
     end
 
-    it 'fails the changed lines of a :nocov: block that is never closed instead of excluding the rest of the file' do
-      result = run_check('lib/c.rb' => [3])
-      expect(described_class.failed?(result)).to be true
-      expect(result[:no_reason]).to eq('lib/c.rb' => [[1, '# :nocov: opened, never closed'], [3, 'B.call']])
+    it 'excludes nothing after an opening :nocov: marker that is never closed' do
+      result = run_check('lib/c.rb' => [1, 2, 3])
+      expect(result[:uncovered]).to eq('lib/c.rb' => [[2, 'A.call'], [3, 'B.call']])
+      expect(result[:ignored]).to be_empty
+      expect(result[:no_reason]).to be_empty
     end
 
     it 'does not take `# :nocov:` text inside a heredoc or string for a marker' do
@@ -227,12 +231,13 @@ RSpec.describe ChangedLinesCoverage do
     end
 
     it 'passes the refs to git and ends with -- before any pathspec' do
-      allow(described_class).to receive(:git).and_return("+++ b/lib/a.rb\n@@ -0,0 +1 @@\n", "class A\n")
+      allow(described_class).to receive(:git).and_return(+"M\0lib/a.rb\0", "@@ -0,0 +1 @@\n", "class A\n")
       allow(described_class).to receive(:load_coverage).and_return('/w/lib/a.rb' => [1])
       described_class.run('HEAD^1', 'HEAD', ['coverage.json'])
-      diff_args = ['-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-M',
-                   '--diff-filter=d', 'HEAD^1', 'HEAD', '--', 'lib']
-      expect(described_class).to have_received(:git).with('diff', *diff_args)
+      names = ['--name-status', '-z', '-M', '--diff-filter=d', 'HEAD^1', 'HEAD', '--', 'lib']
+      lines = ['-U0', '--no-color', '--no-ext-diff', '-M', 'HEAD^1', 'HEAD', '--', 'lib/a.rb']
+      expect(described_class).to have_received(:git).with('--literal-pathspecs', 'diff', *names)
+      expect(described_class).to have_received(:git).with('--literal-pathspecs', 'diff', *lines)
       expect(described_class).to have_received(:git).with('show', 'HEAD:lib/a.rb', '--')
     end
   end

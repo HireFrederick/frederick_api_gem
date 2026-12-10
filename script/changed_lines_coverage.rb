@@ -20,9 +20,11 @@
 # The one escape hatch is reviewed in the diff: lines between two `# :nocov:`
 # markers are not checked, but only when the block gives a reason, on the
 # opening marker (`# :nocov: only runs against the real Mindbody API`) or in a
-# comment on the line just above it. Changed lines in a block without a reason,
-# or in a block never closed, fail. Every changed line a block excludes is listed in the report with its
-# reason, for the reviewer.
+# comment on the line just above it. Changed lines in a block without a reason
+# fail. Every changed line a block excludes is listed in the report with its
+# reason, for the reviewer. A marker counts only as a real Ruby comment on a
+# line of its own (marker-like text in a string or heredoc is code), and an
+# opening marker with no closing marker excludes nothing.
 #
 # Writes a Markdown report to stdout and GitHub error annotations to stderr.
 # Exit 0: every changed line is covered. 1: uncovered lines or a block without
@@ -44,54 +46,48 @@ module ChangedLinesCoverage
 
   module_function
 
-  # { "path" => [line numbers added or changed] } from `git diff -U0` output.
-  def parse_diff(diff)
-    diff.split(/^(?=diff --git )/).each_with_object({}) do |section, changed|
-      file, lines = parse_file_diff(section)
-      (changed[file] ||= []).concat(lines) if file && lines.any?
+  # [[old path, new path]] for every file changed and not deleted, from
+  # `git diff --name-status -z`. With -z git writes each path as it is (never
+  # C-quoted) and ends it with a NUL, so any file name comes through whole. A
+  # rename or copy has a status like R087 and two paths; anything else has one.
+  def changed_files(name_status)
+    fields = name_status.split("\0")
+    files = []
+    until fields.empty?
+      status = fields.shift
+      paths = fields.shift(status.match?(/\A[RC]/) ? 2 : 1)
+      files << [paths.first, paths.last]
+    end
+    files
+  end
+
+  # The new-side line numbers a `git diff -U0` adds or changes, read only from
+  # the `@@ -a,b +c,d @@` hunk headers. No other line is read: a file header,
+  # or an added line whose text starts with `++ ` (shown as `+++ `), can never
+  # be taken for a file name, because file names come from changed_files.
+  def hunk_lines(diff)
+    diff.each_line.flat_map do |line|
+      m = line.match(/\A@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/)
+      next [] unless m
+
+      start = m[1].to_i
+      (start...(start + (m[2] || '1').to_i)).to_a
     end
   end
 
-  # One file's part of the diff: the path in its `+++` header and the new-side
-  # lines of its hunks. Only a `+++` line before the first hunk is the header;
-  # inside a hunk it is an added line that starts with `++ `.
-  def parse_file_diff(section)
-    header, hunks = section.split(/^(?=@@ )/, 2)
-    plus = header.to_s.lines.find { |line| line.start_with?('+++ ') }
-    [plus && new_path(plus), hunks.to_s.lines.filter_map { |line| hunk_lines(line) }.flat_map(&:to_a)]
-  end
-
-  # The path a `+++ b/path` line names; nil for a removed file (`+++ /dev/null`).
-  # git ends the header with a tab when the name has a space.
-  def new_path(line)
-    path = unquote_path(line.chomp.delete_prefix('+++ ').delete_suffix("\t"))
-    path.start_with?('b/') ? path.delete_prefix('b/') : nil
-  end
-
-  GIT_ESCAPES = {
-    'a' => "\a", 'b' => "\b", 't' => "\t", 'n' => "\n", 'v' => "\v",
-    'f' => "\f", 'r' => "\r", '"' => '"', '\\' => '\\'
-  }.freeze
-
-  # Git C-quotes a path holding non-ASCII or special characters
-  # ("b/lib/caf\303\251.rb"); decode it back to the real path.
-  def unquote_path(path)
-    return path unless path.start_with?('"') && path.end_with?('"') && path.size >= 2
-
-    decoded = path[1...-1].b.gsub(/\\([0-7]{3}|.)/) do
-      escape = Regexp.last_match(1)
-      escape.size == 3 ? escape.to_i(8).chr : GIT_ESCAPES.fetch(escape, escape).b
+  # { "path" => [line numbers added or changed] } between two commits, for
+  # changed files under lib/. One `git diff` per file, given the old and new
+  # path, so a renamed file shows only the lines that changed.
+  # --literal-pathspecs: a file name with *, ? or : is a path, not a pattern.
+  def changed_lines(base, head)
+    status = git('--literal-pathspecs', 'diff', '--name-status', '-z', '-M', '--diff-filter=d', ref!(base), ref!(head),
+                 '--', 'lib').force_encoding(Encoding::UTF_8)
+    changed = changed_files(status).to_h do |old, new|
+      diff = git('--literal-pathspecs', 'diff', '-U0', '--no-color', '--no-ext-diff', '-M', base, head,
+                 '--', *[old, new].uniq)
+      [new, hunk_lines(diff)]
     end
-    decoded.force_encoding(Encoding::UTF_8)
-  end
-
-  # The new-side line numbers of a `@@ -a,b +c,d @@` hunk header; nil for any other line.
-  def hunk_lines(line)
-    m = line.match(/\A@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/)
-    return unless m
-
-    start = m[1].to_i
-    start...(start + (m[2] || '1').to_i)
+    changed.reject { |_, lines| lines.empty? }
   end
 
   # SimpleCov's own rule (SimpleCov::Combine::LinesCombiner): counts add up, and a
@@ -135,11 +131,18 @@ module ChangedLinesCoverage
 
   # { line inside a `# :nocov:` block (markers included) => line of its opening
   # marker } and { opening marker line => [reason, line the reason is on] }.
-  # A block never closed would exclude the rest of the file, so it counts as a
-  # block without a reason and its changed lines fail.
+  # Only real comment lines count as markers; an opening marker left without a
+  # closing one excludes nothing, so a missing closer cannot exempt the rest of the file.
   def nocov(source_lines)
-    block_of, openers, unclosed = nocov_blocks(comments_only(source_lines))
-    openers[unclosed] = ['', nil] if unclosed
+    drop_unclosed(*nocov_blocks(comments_only(source_lines)))
+  end
+
+  # An opening marker never closed excludes nothing.
+  def drop_unclosed(block_of, openers, opener)
+    if opener
+      block_of.delete_if { |_, o| o == opener }
+      openers.delete(opener)
+    end
     [block_of, openers]
   end
 
@@ -266,7 +269,7 @@ module ChangedLinesCoverage
   def report(result)
     out = ["## Changed-lines coverage\n", headline(result)]
     result[:uncovered].each { |file, entries| out << code_block(file, entries) }
-    section(out, '### Changed lines in a `# :nocov:` block without a reason or a closing marker', result[:no_reason])
+    section(out, '### Changed lines in a `# :nocov:` block without a reason', result[:no_reason])
     section(out, '### Changed lines excluded by `# :nocov:`: reviewer, check the reason', result[:ignored])
     out.join("\n")
   end
@@ -317,8 +320,8 @@ module ChangedLinesCoverage
       entries.filter_map do |n, text|
         next unless text.match?(NOCOV)
 
-        "::error file=#{escape_property(file)},line=#{n},title=nocov without a reason or closing marker::" \
-          'Say why no test can run this block, and close it with a second marker'
+        "::error file=#{escape_property(file)},line=#{n},title=nocov without a reason::" \
+          'Say why no test can run this block'
       end
     end
   end
@@ -364,10 +367,8 @@ module ChangedLinesCoverage
   def run(base, head, resultsets)
     ref!(base)
     ref!(head)
-    diff = git('diff', '-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-M',
-               '--diff-filter=d', base, head, '--', 'lib')
     check(
-      changed: parse_diff(diff),
+      changed: changed_lines(base, head),
       coverage: load_coverage(resultsets).tap { |c| assert_measured!(c) },
       read_source: ->(file) { git('show', "#{head}:#{file}", '--') }
     )
