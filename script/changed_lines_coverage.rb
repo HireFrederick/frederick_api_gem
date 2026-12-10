@@ -45,16 +45,19 @@ module ChangedLinesCoverage
 
   # { "path" => [line numbers added or changed] } from `git diff -U0` output.
   def parse_diff(diff)
-    changed = Hash.new { |h, k| h[k] = [] }
-    file = nil
-    diff.each_line do |line|
-      if line.start_with?('+++ ')
-        file = new_path(line)
-      elsif file && (range = hunk_lines(line))
-        changed[file].concat(range.to_a)
-      end
+    diff.split(/^(?=diff --git )/).each_with_object({}) do |section, changed|
+      file, lines = parse_file_diff(section)
+      (changed[file] ||= []).concat(lines) if file && lines.any?
     end
-    changed.reject { |_, lines| lines.empty? }
+  end
+
+  # One file's part of the diff: the path in its `+++` header and the new-side
+  # lines of its hunks. Only a `+++` line before the first hunk is the header;
+  # inside a hunk it is an added line that starts with `++ `.
+  def parse_file_diff(section)
+    header, hunks = section.split(/^(?=@@ )/, 2)
+    plus = header.to_s.lines.find { |line| line.start_with?('+++ ') }
+    [plus && new_path(plus), hunks.to_s.lines.filter_map { |line| hunk_lines(line) }.flat_map(&:to_a)]
   end
 
   # The path a `+++ b/path` line names; nil for a removed file (`+++ /dev/null`).
@@ -205,7 +208,9 @@ module ChangedLinesCoverage
   # :no_reason, :ignored, :uncovered, :covered or :not_executable
   def classify(hits:, opener:, reason:)
     return :no_reason if opener && reason.empty?
-    return :ignored if opener && hits
+    # Any changed line in a reasoned block, markers included, so a change that
+    # only adds the markers still shows the exemption to the reviewer.
+    return :ignored if opener
     return :not_executable if hits.nil?
 
     hits.zero? ? :uncovered : :covered

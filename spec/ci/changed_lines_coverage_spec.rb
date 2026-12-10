@@ -31,6 +31,7 @@ RSpec.describe ChangedLinesCoverage do
         +++ "b/lib/caf\303\251.rb"
         @@ -1,0 +2 @@
         +  x = 1
+        diff --git "a/lib/tab\there \"q\".rb" "b/lib/tab\there \"q\".rb"
         +++ "b/lib/tab\there \"q\".rb"
         @@ -0,0 +1 @@
       DIFF
@@ -41,9 +42,24 @@ RSpec.describe ChangedLinesCoverage do
     end
 
     it 'drops the tab git puts after a name with a space, quoted or not' do
-      diff = ["+++ b/lib/a b.rb\t", '@@ -0,0 +1 @@',
+      diff = ['diff --git a/lib/a b.rb b/lib/a b.rb', "+++ b/lib/a b.rb\t", '@@ -0,0 +1 @@',
+              'diff --git "a/lib/caf \\303\\251.rb" "b/lib/caf \\303\\251.rb"',
               "+++ \"b/lib/caf \\303\\251.rb\"\t", '@@ -0,0 +2 @@'].join("\n")
       expect(described_class.parse_diff(diff)).to eq('lib/a b.rb' => [1], 'lib/caf é.rb' => [2])
+    end
+
+    it 'keeps reading a file when an added line starts with ++ (it shows as +++ inside the hunk)' do
+      diff = <<~DIFF
+        diff --git a/lib/a.rb b/lib/a.rb
+        --- a/lib/a.rb
+        +++ b/lib/a.rb
+        @@ -1,0 +2,2 @@
+        +++ not a header
+        +x
+        @@ -5,0 +8 @@
+        +y
+      DIFF
+      expect(described_class.parse_diff(diff)).to eq('lib/a.rb' => [2, 3, 8])
     end
   end
 
@@ -59,8 +75,8 @@ RSpec.describe ChangedLinesCoverage do
       Dir.mktmpdir do |dir|
         one = File.join(dir, 'one.json')
         two = File.join(dir, 'two.json')
-        File.write(one, { 'unit-0' => { 'coverage' => { '/w/lib/a.rb' => { 'lines' => [1, 0] } } } }.to_json)
-        File.write(two, { 'integration-0' => { 'coverage' => { '/w/lib/a.rb' => { 'lines' => [0, 4] } } } }.to_json)
+        File.write(one, JSON.generate('unit-0' => { 'coverage' => { '/w/lib/a.rb' => { 'lines' => [1, 0] } } }))
+        File.write(two, JSON.generate('integration-0' => { 'coverage' => { '/w/lib/a.rb' => { 'lines' => [0, 4] } } }))
         expect(described_class.load_coverage([one, two])).to eq('/w/lib/a.rb' => [1, 4])
       end
     end
@@ -123,6 +139,12 @@ RSpec.describe ChangedLinesCoverage do
       expect(described_class.failed?(result)).to be false
       expect(result[:ignored]['lib/tasks/schedulers.rake'])
         .to eq [[5, '  # :nocov: talks to the real API'], [6, '  task live: :environment do'], [7, '    LiveApi.call']]
+    end
+
+    it 'lists a :nocov: block when the change only adds its markers' do
+      result = run_check('lib/tasks/schedulers.rake' => [5, 9])
+      expect(described_class.failed?(result)).to be false
+      expect(result[:ignored]['lib/tasks/schedulers.rake']).to eq [[5, '  # :nocov: talks to the real API']]
     end
 
     it 'accepts the reason in a comment just above the opening marker and shows it' do
