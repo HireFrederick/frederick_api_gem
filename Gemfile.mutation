@@ -13,6 +13,6 @@ group :test do
   # run is reproducible.
   gem 'evilution',
       git: 'https://github.com/BookerSoftwareInc/ms-evilution.git',
-      ref: '10d386249ddf8920de0b04043148b453aa68183a', # v1.5.1-ms.10
+      ref: 'de657f0b637c3fe0a08c9fb8f7a665e75b030cb5', # v1.5.1-ms.11
       require: false
 end
