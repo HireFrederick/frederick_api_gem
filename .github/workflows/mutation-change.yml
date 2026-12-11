@@ -6,17 +6,15 @@
 # can catch goes in .evilution-suppressions.yml with a reason (the job summary
 # has the entry).
 # The job fails when a mutant survives (suppressed mutants do not count).
-# Not a required check: a red run is visible on the PR, not a merge block.
+#
+# Runs on every pull request, with no workflow-level paths filter, so the
+# check "Mutation testing (changed code)" can be required: a required check
+# whose workflow never starts leaves the PR waiting forever. The `scope` job
+# decides whether anything in scope changed; when nothing did, the mutation
+# job is skipped, and GitHub counts a skipped job as passing.
 name: "Mutation testing (changed code)"
 on:
   pull_request:
-    paths:
-      - "lib/**/*.rb"
-      # The check's own setup, so a change to it is tested on its PR
-      - "Gemfile.mutation"
-      - ".github/workflows/mutation-change.yml"
-      - "script/mutation_summary.rb"
-      - ".evilution-suppressions.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -35,8 +33,39 @@ env:
   BUNDLE_GEMFILE: Gemfile.mutation
 
 jobs:
+  scope:
+    name: "Mutation testing scope"
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      in_scope: ${{ steps.diff.outputs.in_scope }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # HEAD is the pull request merge commit; HEAD^1 is the target branch it merges into
+
+      - name: Did anything in scope change?
+        id: diff
+        # The files the old paths filter listed: Ruby under lib/, and the
+        # check's own setup, so a change to it is tested on its PR.
+        # Paths are read NUL-delimited (-z): git then writes them as they are,
+        # never C-quoted, so a name like lib/café.rb still matches.
+        # LC_ALL=C lets `.` match any byte, valid UTF-8 or not.
+        run: |
+          scope='^(lib/.*\.rb|Gemfile\.mutation|\.github/workflows/mutation-change\.yml|script/mutation_summary\.rb|\.evilution-suppressions\.yml)$'
+          changed="$RUNNER_TEMP/changed-files"
+          git diff --name-only -z --no-renames HEAD^1 HEAD > "$changed"
+          if LC_ALL=C grep -zEq "$scope" "$changed"; then in_scope=true; else in_scope=false; fi
+          echo "in_scope=$in_scope" >> "$GITHUB_OUTPUT"
+          echo "in scope: $in_scope"
+          LC_ALL=C grep -zE "$scope" "$changed" | tr '\0' '\n' || true
+
   mutation:
     name: "Mutation testing (changed code)"
+    needs: scope
+    # Fail closed: if the scope job itself broke, mutation-test anyway.
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.in_scope == 'true') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
 
